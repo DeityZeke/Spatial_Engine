@@ -1,0 +1,41 @@
+Authored scene 9724776 GPU bytes
+UI Generation 1
+UI Result Workshop OK
+UI Captured
+UI Result Size comparison OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Captured
+UI Result Inspect size OK
+UI Result Size comparison OK
+UI Captured
+UI Result Size comparison OK
+UI Result Size comparison OK

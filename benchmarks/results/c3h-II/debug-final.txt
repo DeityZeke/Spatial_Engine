@@ -1,0 +1,19 @@
+Test project Spatial_Engine/build-ii/debug
+    Start  30: mill_session
+    Start  16: shared_session
+    Start  19: river_mill
+    Start  22: authored_scene
+1/7 Test  #22: authored_scene ...................   Passed    0.59 sec
+    Start  20: voxel_mesh
+2/7 Test  #20: voxel_mesh .......................   Passed    1.26 sec
+    Start 114: waterwheel
+3/7 Test #114: waterwheel .......................   Passed    0.36 sec
+    Start  21: voxel_preview
+4/7 Test  #21: voxel_preview ....................   Passed    0.08 sec
+5/7 Test  #19: river_mill .......................   Passed    4.58 sec
+6/7 Test  #16: shared_session ...................   Passed   30.11 sec
+7/7 Test  #30: mill_session .....................   Passed   38.39 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =  38.40 sec

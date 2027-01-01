@@ -1,0 +1,6 @@
+OBJECTS1 5
+501 stool.mvx 3.7000000000000002 -1 0
+502 mug.mvx 4 1.25 2
+503 flower.mvx 5 1.25 2
+504 stove.mvx 5.4000000000000004 -1 2
+505 stool.mvx 7 -1 1

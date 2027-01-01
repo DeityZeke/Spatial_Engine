@@ -10,6 +10,8 @@ Use existing validated operations for new content whether you are working by han
 
 Use [Make Voxel Object](../docs/Make_Voxel_Object.md) for new editable material cells and mesh conversion. An exported MVX retains occupancy and palette data independently of its source mesh. Model import does not confer physics or gameplay permissions. Verify the asset's dimensions and palette before using it in another definition.
 
+[The placement guide](gameplay/Authored_scene.md) covers the OBJECTS1 plan, stable instance identities and shape-aware queries. Use the [desktop regression](../tests/MakerDesktop.ps1) to exercise visible editing and inspect the results through the game. Keep definition files with the world version that uses them. The two stools share immutable occupancy. Independent poses do not entitle players to new timber.
+
 ## Installed example
 
 Follow [the workshop](../docs/Shared_Riverlands.md#river-workshop) from [input](../client/session/shared_play.hpp) through [host validation](../server/application/shared_world.cpp) to [parcel and timber claims](gameplay/river_workshop.cpp) and the [range owner](gameplay/River_hearth.md). Placement and the native stove consume one recovered beam in sequence. One accepted aperture controls the air, the traversable gap and the published surfaces. The client derives shapes from committed masks. It cannot spend published stock or advance the fire. Use [the common-world test](../tests/river_workshop.cpp) and [desktop route](../tests/Workshop.ps1) for the next connection.

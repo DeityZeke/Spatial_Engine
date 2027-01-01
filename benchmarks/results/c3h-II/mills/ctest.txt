@@ -1,0 +1,21 @@
+Test project Spatial_Engine/build-ii-mills
+    Start  17: shared_session
+    Start  18: shared_history
+    Start  19: river_hearth
+1/8 Test  #19: river_hearth .....................   Passed    2.31 sec
+    Start  20: river_mill
+2/8 Test  #20: river_mill .......................   Passed    1.01 sec
+    Start  28: river_workshop
+3/8 Test  #18: shared_history ...................   Passed    5.58 sec
+    Start  29: mill_session
+4/8 Test  #17: shared_session ...................   Passed    8.54 sec
+    Start  30: lab_transactions
+5/8 Test  #30: lab_transactions .................   Passed    3.33 sec
+    Start 113: waterwheel
+6/8 Test #113: waterwheel .......................   Passed    0.04 sec
+7/8 Test  #29: mill_session .....................   Passed    9.28 sec
+8/8 Test  #28: river_workshop ...................   Passed   12.26 sec
+
+100% tests passed out of 8
+
+Total Test time (real) =  15.68 sec

@@ -3,6 +3,7 @@
 #include "river_workshop.hpp"
 #include "river_mill.hpp"
 #include "size_comparison.hpp"
+#include "authored_scene.hpp"
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -33,7 +34,7 @@ class WorkshopScene {
         auto &nodes=site.nodes;
         size_t count=parts.size()+index.nodes.size();
         auto base=nodes.size();
-        if(!count || base+count+40>site.capacity)throw std::length_error("Installation render capacity");
+        if(!count || base+count+40>site.perSite)throw std::length_error("Installation render capacity");
         nodes.reserve(base+count+40);
         // Insert the primitive boxes at each leaf. BoundsIndex records
         // slots in visit order, so begin at the next subtree gives the
@@ -117,12 +118,12 @@ public:
             }
         }
         auto &p=d.origin;
-        site.header={{float(p.x),float(p.y),float(p.z)},float((v.ticks%216000)*World::step),
-            0,0,float(v.flowKg),0,0,float(RiverMill::rotor(d).y),0,0,
+        site.header.millCount=1;
+        site.header.mills[0]={{float(p.x),float(p.y),float(p.z)},float((v.ticks%216000)*World::step),
             {float(std::cos(d.yaw)),float(std::sin(d.yaw))},
             {float(std::cos(v.angle)),float(std::sin(v.angle))},
             {float(std::cos(v.shaftAngle)),float(std::sin(v.shaftAngle))},
-            float(v.gateLift),float(v.clutch)};
+            float(v.gateLift),float(v.clutch),float(RiverMill::rotor(d).y),0,unsigned(site.nodes.size()),0};
         return &site;
     }
     bool obstructed(const WorkshopView &v,Vec eye) {
@@ -138,6 +139,28 @@ public:
         }
         return false;
     }
+    // The last word of the fixed GPU allocation points to this immutable
+    // table. Multiple instances reference one native inspection image.
+    static std::vector<uint32_t> objects(unsigned base) {
+        const auto &scene=AuthoredScene::installed();
+        std::vector<uint32_t> result(1+scene.instances.size()*6);
+        result[0]=unsigned(scene.instances.size());
+        std::vector<unsigned> offsets;
+        for(auto &d:scene.definitions) {
+            auto image=d.object.inspection();
+            offsets.push_back(base+unsigned(result.size()));
+            result.insert(result.end(),image.words.begin(),image.words.end());
+        }
+        unsigned k=1;
+        for(auto &i:scene.instances) {
+            result[k++]=offsets.at(i.definition);
+            for(int j=0;j<3;++j)result[k++]=std::bit_cast<unsigned>(float(i.origin[j]));
+            result[k++]=i.yaw;
+            result[k++]=scene.definitions.at(i.definition).object.variation;
+        }
+        result.push_back(base);
+        return result;
+    }
     static const preview::TerrainInstallation &comparison() {
         static const auto bench=[]{
             using S=SizeComparison;
@@ -145,6 +168,10 @@ public:
             auto add=[&](Box b,unsigned rgb){parts.push_back({b,rgb,0});};
             add(S::platform,0x01263545);
             add(S::counter,0x02334c59);
+            add(AuthoredScene::counter,0x02334c59);
+            for(double x:{3.65,6.25})for(double z:{1.1,2.05})
+                add({{x,S::floor,z},{x+.12,-.105,z+.12}},0x04775138);
+            add({{3.5,-.05,.995},{6.5,-.03,1}},0x03ecb969);
             // Brass lip, recessed apron, hardwood stretchers and trestles.
             for(double z:{-.252,1.24})add({{-2.85,-.035,z},{2.85,-.019,z+.014}},0x03ecb969);
             add({{-2.80,-.21,-.20},{2.80,-.105,1.2}},0x04775138);
@@ -188,8 +215,44 @@ public:
         bool moving=r.watts>0. || (r.valve && r.flowKg>0.);
         site.header={{float(p.x),float(p.y),float(p.z)},moving?float((r.ticks%216000)*World::step):0.f,
                      float(r.watts),float(r.plateC),float(r.flowKg),float(r.shaftFlow),
-                     float(r.burning),0.f,float(r.window),float(r.door)};
+                     float(r.burning),0,float(r.window),float(r.door)};
         return &site;
+    }
+};
+
+// Preserve each local hierarchy across interest changes. Only the offsets
+// and camera-independent body poses change in the combined upload.
+class MillScenes {
+    static_assert(RiverMill::capacity<=preview::TerrainInstallation::maxMills);
+    std::map<unsigned,WorkshopScene> cache;
+    preview::TerrainInstallation combined;
+public:
+    bool obstructed(const RiverMill::View &v,Vec p) {
+        return cache[v.definition.id].obstructed(v,p);
+    }
+    const preview::TerrainInstallation *project(const RiverMill::View &nearest,
+                                               std::span<const RiverMill::View> others) {
+        std::erase_if(cache,[&](auto &kv) {
+            return kv.first!=nearest.definition.id && std::ranges::none_of(others,
+                [&](auto &v){return v.definition.id==kv.first;});
+        });
+        auto first=cache[nearest.definition.id].project(nearest);
+        if(others.empty())return first;
+        if(others.size()>=RiverMill::capacity)throw std::length_error("Mill projection capacity");
+        combined=*first;
+        for(auto &v:others) {
+            auto local=cache[v.definition.id].project(v);
+            auto base=unsigned(combined.nodes.size());
+            auto pose=local->header.mills[0];
+            pose.begin=base;
+            pose.end+=base;
+            combined.header.mills[combined.header.millCount++]=pose;
+            for(auto n:local->nodes) {
+                n.end+=base;
+                combined.nodes.push_back(n);
+            }
+        }
+        return &combined;
     }
 };
 } // namespace clearing::shared

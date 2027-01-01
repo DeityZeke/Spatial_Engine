@@ -12,6 +12,7 @@ int main(int argc,char **argv) try {
     if(argc<2 || std::string_view(argv[1])=="--help") {
         std::cout<<"mill_author [--read plan] [operations...] [--save plan]\n"
                    "  --add ID X Z degrees     --clone ID newID X Z degrees\n"
+                   "  --near ID newID          search for a supported duplicate nearby\n"
                    "  --move ID X Z degrees    --remove ID\n"
                    "  --tune ID radius inertia area upstreamKg downstreamKg loadNm brakeNm slots\n";
         return argc<2?2:0;
@@ -46,7 +47,12 @@ int main(int argc,char **argv) try {
             output=arg();
             if(pos!=argc || output.extension()!=".mills") throw std::invalid_argument("finish with --save name.mills");
         } else if(op=="--remove") plan.erase(find());
-        else if(op=="--add" || op=="--clone" || op=="--move") {
+        else if(op=="--near") {
+            size_t i=find();
+            unsigned id;
+            number(id);
+            plan.duplicateNear(terrain,i,id);
+        } else if(op=="--add" || op=="--clone" || op=="--move") {
             size_t i=op=="--add"?0:find();
             auto d=op=="--add"?MillPlan::D{}:plan.sites[i];
             if(op!="--move") number(d.id);

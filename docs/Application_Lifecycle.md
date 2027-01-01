@@ -28,9 +28,9 @@ The default save root is `%LOCALAPPDATA%\SpatialEngine\Saves`. For isolated runs
 
 ## Development tools
 
-- [Studio.cmd](../Studio.cmd) or `Play.cmd --studio` opens the local mill editor. **Tab** selects a site. Use the arrows or the minus and plus controls to change a field. **Insert** duplicates with a new identity and **Delete** removes a site. Keep one or two sites. A full plan needs a free slot before duplication. X and Z are whole metres and yaw uses quarter turns. Placement checks include terrain, existing cuts, nearby trees, spacing and drive configuration.
+- [Studio.cmd](../Studio.cmd) or `Play.cmd --studio` opens the local mill editor. **Tab** selects a site. Use the arrows or the minus and plus controls to change a field. **Insert** duplicates with a new identity and **Delete** removes a site. Keep one to eight sites. The default plan contains three. Insert searches for a nearby supported location. A full plan needs a free slot before duplication. X and Z are whole metres and yaw uses quarter turns. Placement checks include terrain, existing cuts, nearby trees, spacing and drive configuration.
 - **F7** saves the draft to `Studio/river-mills.aslw` under the save root. **F8** reloads it. **F6** enters play or returns to the editor. Every accepted preview starts a fresh test world. F5 and F9 during test play use `Studio/test.srv`. Returning to the draft discards unsaved test history. Neither file replaces the ordinary player save. [Mill authoring commands](../game/gameplay/River_mill.md#authoring-workflow) use the same checked definitions.
-- [MakeVoxelObject.cmd](../MakeVoxelObject.cmd) opens the [mesh import and voxel editor](Make_Voxel_Object.md). Exported MVX assets are development files. Importing a mesh grants no live material stock.
+- [MakeVoxelObject.cmd](../MakeVoxelObject.cmd) opens the [mesh import and voxel editor](Make_Voxel_Object.md). Exported MVX assets are development files. Importing a mesh grants no live material stock. Use [place_object](../game/gameplay/Authored_scene.md) to validate and publish a plan in a development copy. Enter Riverlands, press **0** and use **O** for each object. This editor is separate from the mill preview.
 
 In ordinary new games press **F1** for the first [watermill](Shared_Riverlands.md#watermills) or **F2** to cycle. F10 retains the controlled experiments.
 

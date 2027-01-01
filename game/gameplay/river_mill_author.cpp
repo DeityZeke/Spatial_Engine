@@ -85,7 +85,9 @@ void RiverMill::validate(std::span<const Definition> defs) {
         require(separated(RiverWorkshop::origin,160),"keep mills over 160 m from the workshop");
         for(auto &other:defs.first(i)) {
             require(d.id!=other.id,"duplicate mill ID");
-            require(separated(other.origin,160),"keep mill centres over 160 m apart");
+            // Separate the 9 m reach volumes and leave approach clearance.
+            // Views can overlap. The workshop still uses a distinct projection.
+            require(separated(other.origin,20),"keep mill centres over 20 m apart");
         }
     }
 }
@@ -105,6 +107,27 @@ void MillPlan::insert(Terrain &t,D d) {
     next.push_back(d);
     RiverMill::validate(t,next);
     sites.swap(next);
+}
+void MillPlan::duplicateNear(Terrain &t,size_t index,unsigned id) {
+    require(sites.size()<RiverMill::capacity,"mill plan is full");
+    auto d=sites.at(index);
+    d.id=id;
+    config(d);
+    for(auto &existing:sites)require(existing.id!=id,"duplicate mill ID");
+    // A bounded local search for a supported pad on a four-metre lattice.
+    // Only candidate rejections are recoverable. Resource failures propagate.
+    auto centre=d.origin;
+    for(int radius=16;radius<=48;radius+=4)
+        for(int i=-radius;i<=radius;i+=4)
+            for(auto offset:{Vec{double(i),0,-double(radius)},Vec{double(i),0,double(radius)},
+                             Vec{double(radius),0,double(i)},Vec{-double(radius),0,double(i)}}) {
+                d.origin=centre+offset;
+                try {
+                    insert(t,place(t,d));
+                    return;
+                } catch(const std::invalid_argument &) {}
+            }
+    throw std::invalid_argument("No free pad in local search. Try another site or --clone.");
 }
 void MillPlan::set(Terrain &t,size_t index,D d) {
     require(index<sites.size() && sites[index].id==d.id,"select a matching mill ID");

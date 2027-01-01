@@ -1,7 +1,6 @@
 #include "voxel_mesh.hpp"
 #include <cctype>
 #include <charconv>
-#include <cstdio>
 #include <fstream>
 #include <random>
 #include <sstream>
@@ -12,7 +11,6 @@
 
 namespace voxel {
 namespace {
-constexpr int edge=256;
 constexpr unsigned maxFaces=2000000, maxBytes=192u<<20;
 using spatial::dot;
 using spatial::cross;
@@ -72,25 +70,6 @@ void triangulate(std::vector<Vec> &points,unsigned m,Mesh &mesh) {
     check(side(points[0],points[1],points[2])>0,"Degenerate or crossing polygon");
     mesh.push_back({{points[0],points[1],points[2]},m});
 }
-Key chunk(Key p) {
-    for(auto &v:p)v=(v+edge)/16-edge/16;
-    return p;
-}
-unsigned offset(Key p) {return (p[0]&15)+16*(p[1]&15)+256*(p[2]&15);}
-bool allowed(Key p) {
-    return std::ranges::all_of(p,[](int n){return n>=-edge && n<edge;});
-}
-std::string header(std::size_t count) {
-    std::string s=R"({"version":1,"name":"Voxel object","voxelSize":0.0078125,"palette":[)";
-    for(unsigned i=0;i<colors.size();++i) {
-        char text[96];
-        std::snprintf(text,sizeof(text),"%s{\"name\":\"%s\",\"color\":\"#%06x\"}",i?",":"",names[i],colors[i]);
-        s+=text;
-    }
-    s+=R"(],"pivot":{"position":[0,0,0],"orientationEulerXYZDegrees":[0,0,0]},"chunkSize":16,"chunkCount":)";
-    s+=std::to_string(count);
-    return s+R"(,"shapeLibrary":"microvoxel-studio-v2","orientationLibrary":"cube-rotations-bfs-xyz-v1","mode":"full"})";
-}
 }
 Mesh parseObj(std::istream &in) {
     std::string line,word;
@@ -134,34 +113,10 @@ Mesh parseObj(std::istream &in) {
     return result;
 }
 
-unsigned Object::at(Key p) const {
-    if(!allowed(p))return 0;
-    auto it=chunks.find(chunk(p));
-    return it==chunks.end()?0:it->second[offset(p)];
-}
-void Object::put(Key p,unsigned m) {
-    check(allowed(p) && m<colors.size(),"Edit exceeds the object bounds or palette");
-    auto k=chunk(p);
-    auto it=chunks.find(k);
-    if(it==chunks.end()) {
-        if(!m)return;
-        check(cells<10000000,"Cell budget exhausted");
-        check(chunks.size()<8192,"Chunk budget exhausted");
-        it=chunks.try_emplace(k).first;
-    }
-    auto &v=it->second[offset(p)];
-    if(!v && m){check(cells<10000000,"Cell budget exhausted");++cells;}
-    if(v && !m)--cells;
-    v=m;
-    if(!m && std::ranges::none_of(it->second,[](auto x){return x!=0;}))chunks.erase(it);
-}
-clearing::inspection::Assets Object::inspection() const {
-    return clearing::inspection::sculpt(chunks,{colors.begin(),colors.end()},128);
-}
-
 Object raster(const Mesh &mesh,Options cfg) {
     check(!mesh.empty() && mesh.size()<=maxFaces && cfg.cells>=4 && cfg.cells<=maxSide &&
-          cfg.material && cfg.material<colors.size(),"Use 4 to 192 cells and palette 1 to 16");
+          cfg.material && cfg.material<colors.size(),"Use 4 to 192 cells and palette 1 to 24");
+    check(cfg.scale==128 || cfg.scale==256,"Use 128 or 256 cells per metre");
     auto rotate=[&](Vec p){return cfg.zUp?Vec{p.x,p.z,-p.y}:p;};
     double low[3]={1e12,1e12,1e12},high[3]={-1e12,-1e12,-1e12};
     for(auto &[t,m]:mesh) {
@@ -242,6 +197,7 @@ Object raster(const Mesh &mesh,Options cfg) {
         }
     }
     Object out;
+    out.scale=cfg.scale;
     Key p;
     for(p[2]=0;p[2]<dim[2];++p[2])for(p[1]=0;p[1]<dim[1];++p[1])for(p[0]=0;p[0]<dim[0];++p[0]) {
         unsigned value=field[linear(p)];
@@ -251,57 +207,8 @@ Object raster(const Mesh &mesh,Options cfg) {
     check(out.cells>0,"No rasterizable surface");
     return out;
 }
-Bytes encode(const Object &obj) {
-    check(obj.cells>0 && obj.cells<=10000000 && obj.chunks.size()<=8192,"Empty or oversized object");
-    auto h=header(obj.chunks.size());
-    Bytes out={'M','V','X','1'};
-    auto put=[&](unsigned x,int n=4){for(int i=0;i<n;++i)out.push_back(uint8_t(x>>(8*i)));};
-    put(unsigned(h.size()));
-    out.insert(out.end(),h.begin(),h.end());
-    for(auto &[key,b]:obj.chunks) {
-        for(int n:key)put(unsigned(n));
-        // A full chunk may encode more compactly as raw values.
-        unsigned runs=1;
-        for(unsigned i=1;i<b.size();++i)runs+=b[i]!=b[i-1];
-        if(runs*6>=b.size()*4) {
-            put(0,1);put(4096);
-            for(auto v:b)put(v);
-        } else {
-            put(1,1);put(runs);
-            for(unsigned i=0,j;i<b.size();i=j) {
-                j=i+1;
-                while(j<b.size() && b[j]==b[i])++j;
-                put(j-i,2);put(b[i]);
-            }
-        }
-    }
-    return out;
-}
-Object decodeAsset(const Bytes &bytes) {
-    Reader r{bytes};
-    require(r.read()==0x3158564d);
-    auto n=r.read();
-    require(n<8192 && n<=bytes.size()-8);
-    View h(reinterpret_cast<const char *>(bytes.data()+8),n);
-    auto count=between(h,"\"chunkCount\":",",");
-    unsigned chunks=0;
-    auto result=std::from_chars(count.data(),count.data()+count.size(),chunks);
-    check(result.ec==std::errc{} && chunks && chunks<=8192 && h==header(chunks),
-          "Open an MVX saved by Make Voxel Object. Other palettes or shaped cells are unsupported");
-    r.pos+=n;
-    Object obj;
-    while(chunks--) {
-        auto k=r.key();
-        for(int v:k)require(v>=-16 && v<16);
-        auto block=r.block();
-        unsigned used=0;
-        for(auto v:block){require(v<colors.size());used+=v!=0;}
-        obj.cells+=used;
-        require(used && obj.cells<=10000000 && obj.chunks.emplace(k,std::move(block)).second);
-    }
-    require(r.pos==bytes.size());
-    return obj;
-}
+Bytes encode(const Object &obj) {return clearing::authored::serialize(obj);}
+Object decodeAsset(const Bytes &bytes) {return clearing::authored::decode(bytes);}
 namespace fs=std::filesystem;
 Object open(const Path &file,Options cfg) {
     auto size=fs::file_size(file);

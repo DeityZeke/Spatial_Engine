@@ -20,8 +20,8 @@ struct Viewer {
     Walker w;
     bool read(){return client.apply(t,w);}
     void act(Action a){check(client.act(a,t,w));}
-    void expect(Action a,Verdict v=Verdict::accepted) {
-        check(client.result && client.result->action==a && client.result->result==v);
+    void expect(Action a,Verdict v=Verdict::accepted,std::source_location here=std::source_location::current()) {
+        check(client.result && client.result->action==a && client.result->result==v,here);
     }
 };
 // Transport can report a departure and a pending admission before the
@@ -97,11 +97,31 @@ void direct(Options config,Terrain &one,Terrain &two) {
     check(b.client.inspectSize(9,b.w));step();
     b.client.move(b.w,1,0,0,true);step();
     check(b.w.eye.y==S::standing && b.w.eye.z<=-.5);
+    // Traverse the front aisle clear of the authored bay.
+    for(int i=0;i<72;++i) {
+        if(i%10==0)b.client.move(b.w,-1,0,0,true);
+        step();
+    }
     for(int i=0;i<110;++i) {
         if(i%10==0)b.client.move(b.w,0,1,0,true);
         step();
     }
     check(b.w.eye.x>S::origin.x+7 && S::contains(b.w.eye));
+    auto &bay=AuthoredScene::installed();
+    for(unsigned i=0;i<bay.instances.size();++i) {
+        check(b.client.inspectSize(i+10,b.w));step();b.expect(Action::inspectSize);
+        check(b.w.eye==bay.view(i).eye+S::origin && S::contains(b.w.eye));
+        auto target=bay.target(b.w.eye-S::origin,b.w.forward());
+        check(target && target->id==bay.instances[i].id);
+        // Walk toward each piece. Even at fast speed the authoritative
+        // standing pose must never overlap the counter or occupied cells.
+        for(int j=0;j<48;++j) {
+            if(j%10==0)b.client.move(b.w,1,0,0,true);
+            step();
+            check(b.w.eye.y==S::standing && !bay.blocks(b.w.eye-S::origin));
+        }
+    }
+    check(!b.client.inspectSize(10+unsigned(bay.instances.size()),b.w));
     b.act(Action::comparison);step();
     check(b.w.eye==departure.eye && b.w.yaw==departure.yaw && b.w.pitch==departure.pitch);
     check(!b.client.inspectSize(1,b.w));
@@ -129,10 +149,30 @@ void direct(Options config,Terrain &one,Terrain &two) {
     check(world.metrics().physical==paused+1 && one.paused);
     epoch=world.epoch();
     auto bytes=save::read(config.file,save::Budget::largeField);
+    auto header=records::openChecked(bytes,save::Budget::largeField);
+    check(header.get()==0x31565253 && header.get()==objectSaveVersion);
+    header.get();header.get();header.wide();
+    check(header.wide()==bay.revision);
+    records::Writer mismatch;
+    mismatch.data.assign(bytes.begin(),bytes.end()-4);
+    mismatch.data.at(24)^=1;
+    records::seal(mismatch,save::Budget::largeField);
+    save::publish(config.file,mismatch.data,nullptr,save::Budget::largeField);
+    a.act(Action::load);step();a.expect(Action::load,Verdict::failed);
+    check(world.epoch()==epoch && one.removed().size()==1);
     auto bad=bytes;bad.back()^=1;
     save::publish(config.file,bad,nullptr,save::Budget::largeField);
     a.act(Action::load);step();a.expect(Action::load,Verdict::failed);
     check(world.epoch()==epoch && one.removed().size()==1);
+    // Construct the previous envelope from the same accepted participants.
+    records::Writer previous;
+    previous.data.assign(bytes.begin(),bytes.end()-4);
+    previous.data.erase(previous.data.begin()+24,previous.data.begin()+32);
+    previous.data[4]=millSaveVersion;
+    records::seal(previous,save::Budget::largeField);
+    save::publish(config.file,previous.data,nullptr,save::Budget::largeField);
+    a.act(Action::load);step();a.expect(Action::load);
+    check(world.epoch()>epoch && one.removed().size()==1 && one.paused);
     save::publish(config.file,bytes,nullptr,save::Budget::largeField);
     a.act(Action::oak);step();
     check(a.client.frame->nearby->size()==1 && b.client.frame->nearby->size()==1);
@@ -179,6 +219,14 @@ void direct(Options config,Terrain &one,Terrain &two) {
     check(responses.receipts.size()==4 && responses.receipts[0].result==Verdict::conflict &&
           responses.receipts[1].result==Verdict::duplicate && responses.receipts[2].result==Verdict::invalid &&
           responses.receipts[3].result==Verdict::invalid && world.world().removed().size()==1);
+    check(raw->send({world.epoch(),fresh->self.visit,3,Action::comparison}));
+    world.tick();world.publish();
+    auto calibration=raw->take().frame;
+    check(raw->send({world.epoch(),calibration->self.visit,4,Action::inspectSize,0,0,{},UINT64_MAX}));
+    world.tick();world.publish();
+    auto rejected=raw->take();
+    check(rejected.receipts.at(0).result==Verdict::invalid &&
+          rejected.frame->self.pose.eye==calibration->self.pose.eye && rejected.frame->self.visit==calibration->self.visit);
     for(unsigned i=0;i<backlog;++i)check(raw->send(req));
     check(!raw->send(req));
     world.tick();
@@ -238,6 +286,14 @@ void network(Options config,Terrain &one,Terrain &two) {
             return false;
         });
         check(a.client.frame->nearby!=together);
+        b.act(Action::comparison);
+        wait([&]{a.read();return b.read() && SizeComparison::contains(b.w.eye);});
+        check(b.client.inspectSize(10,b.w));
+        auto view=AuthoredScene::installed().view(0);
+        wait([&]{a.read();return b.read() && b.w.eye==view.eye+SizeComparison::origin;});
+        b.expect(Action::inspectSize);
+        b.act(Action::comparison);
+        wait([&]{a.read();return b.read() && !SizeComparison::contains(b.w.eye);});
         // Hold the reader with no application acknowledgement through a burst.
         auto before=host.metrics().physical;
         a.act(Action::water);
@@ -249,7 +305,7 @@ void network(Options config,Terrain &one,Terrain &two) {
         wait([&]{return b.read() && !two.paused && !two.liquid() && b.client.frame->physical>=before+18;});
         check(a.client.frame->nearby->size()==1);
         b.act(Action::save);
-        wait([&]{return b.read() && b.client.result.has_value();});
+        wait([&]{return b.read() && b.client.result && b.client.result->action==Action::save;});
         b.expect(Action::save,Verdict::denied);
         auto pos=b.w.eye;
         b.client.move(b.w,0,0,1,false);
@@ -286,12 +342,13 @@ void network(Options config,Terrain &one,Terrain &two) {
     check(oldWater==one.liquid()->checkpoint(one.world()));
     // Unsupported wire versions, recipe mismatches and fabricated proofs
     // must close only the sender.
-    enum Fault { versionMismatch,recipeMismatch,fakeProof };
-    for(auto fault:{versionMismatch,recipeMismatch,fakeProof}) {
+    enum Fault { versionMismatch,recipeMismatch,objectsMismatch,fakeProof };
+    for(auto fault:{versionMismatch,recipeMismatch,objectsMismatch,fakeProof}) {
         net::Transport bogus;
         auto peer=bogus.connect("localhost",server.port());
         records::Writer w;w.put(1);w.put(protocol-(fault==versionMismatch));
         w.put(recipe+(fault==recipeMismatch));w.put(config.seed);
+        w.wide(AuthoredScene::installed().revision^(fault==objectsMismatch));
         check(bogus.send(peer,w.data));
         if(fault==fakeProof) {
             records::Writer ack;ack.put(4);ack.wide(99);ack.wide(1);ack.wide(1);
@@ -303,7 +360,7 @@ void network(Options config,Terrain &one,Terrain &two) {
             return false;
         });
     }
-    check(server.rejected()==3 && !first.channel()->closed && !again.channel()->closed);
+    check(server.rejected()==4 && !first.channel()->closed && !again.channel()->closed);
     // Stop applying, but keep sending valid requests. Once the result
     // allowance is exhausted, the peer must not pin a slot for the 20 s
     // acknowledgement timeout. The operator must continue receiving frames.
@@ -324,7 +381,7 @@ void network(Options config,Terrain &one,Terrain &two) {
     std::cout<<"held commands "<<host.metrics().commands-issued<<" remaining "<<host.metrics().population<<" held overflow closed "<<c.client.channel()->closed.load()<<" elapsed_ms "
              <<std::chrono::duration<double,std::milli>(Clock::now()-begin).count()<<'\n';
     check(c.client.channel()->closed && !a.client.channel()->closed && a.client.frame->stamp.serial>prior && host.metrics().population==1);
-    check(server.rejected()==3 && host.metrics().commands==issued+backlog+1);
+    check(server.rejected()==4 && host.metrics().commands==issued+backlog+1);
     auto m=host.metrics();
     std::cout<<"ticks "<<m.ticks<<" physics "<<m.physical<<" peer acknowledgements "<<m.confirmed
              <<" encodes "<<server.encodes()<<" baseline hits "<<server.baselines()<<" peak debt "<<m.peakDebt<<'\n';

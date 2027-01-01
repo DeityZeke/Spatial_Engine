@@ -51,7 +51,7 @@ struct SizeComparison {
         double c=std::cos(w.yaw),s=std::sin(w.yaw);
         double step=distance/std::max(1.,std::hypot(ahead,right));
         // Leaving a close inspection steps back onto the front aisle.
-        if(p.y!=standing)p.z=std::min(p.z,counter.lo.z-.35);
+        if(p.y!=standing && p.x<counter.hi.x+.25)p.z=std::min(p.z,counter.lo.z-.35);
         p.y=standing;
         auto blocked=[](double x,double z){
             return x>counter.lo.x-.25 && x<counter.hi.x+.25 &&

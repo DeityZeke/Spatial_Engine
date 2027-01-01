@@ -1,6 +1,6 @@
 # Shared Riverlands
 
-[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 7 requires matching peers. Shared save versions 1 through 4 have separate checks.
+[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 8 requires matching peers and identical object content. Shared save versions 1 through 5 have separate checks.
 
 ## Play
 
@@ -44,12 +44,15 @@ In the [0.1.2:2 walking trace](../benchmarks/results/size-comparison/walk.csv), 
 Click **Visit size comparison** at the upper right or press **0**. Walk with **WASD**, hold **Shift** to move faster and drag to look around. The 16 m × 16 m deck has a one-metre grid and stops you at the edge. The eight fixed cubes share a front edge on the bench. Their side lengths are 1 mm, 8 mm, 16 mm, 1/16 m (62.5 mm), 0.1 m, 0.25 m, 0.5 m and 1 m.
 
 - **Space** shows the [whole bench](../benchmarks/results/size-comparison/overview.png). Use **9** to compare the [four smallest cubes](../benchmarks/results/size-comparison/small.png) at the same scale.
+- Press **O** repeatedly to inspect the wooden stool, hollow mug, flower, shaped stove and second stool on the east side. The label shows the targeted instance, palette entry and total occupied volume for that entry. Walk to leave a close-up. [The placement guide](../game/gameplay/Authored_scene.md) explains definition reuse and body checks.
 - **1–8** or the matching buttons frame one cube at a time. Each close-up changes camera distance. Walking resumes at standing height.
 - Click **Return to last position** or press **0** again. The server remembers each visitor's position and view for this trip. If the return point is occupied by terrain or workshop geometry, you return to the hillside. Replacing the world or disconnecting clears the trip.
 
 The [game recipe](../game/gameplay/size_comparison.hpp) places the deck at x = 4096 m outside the terrain. The renderer subtracts the deck origin before converting positions to single precision. The display has no stock, harvesting or save data. The [session tests](../tests/shared_session.cpp) check dimensions, movement and travel. The [Windows play test](../tests/SizeComparison.ps1) exercises the controls and captures the views. Add `-Network -Traditional` for a dedicated server and mesh client.
 
 ## Watermills
+
+The default seed has three installations. The editor accepts up to eight. Mills 401 and 403 are about 28 m apart. Both remain visible when their 80 m interest regions overlap. The nearest supplies controls, which check aim, distance, stable ID and version.
 
 Start a fresh Riverlands game on the standard seed. Choose **Watermill** from F10 or press **F1**. **F2** cycles through the installed sites. The original delayed wheel and rack experiments remain available in F10 with their own controlled inputs.
 
@@ -64,9 +67,9 @@ Start a fresh Riverlands game on the standard seed. Choose **Watermill** from F1
 
 Use **9 G** to deliver the flask at the workshop cistern. **T Z** there puts the cup under the tap and starts flow. After filling, **Z T** closes the valve and takes the cup inside. **6 F** pours into the pan. Heat it with the ordinary workshop fuel sequence below. The receiver, flask and cistern have finite capacity. A failed delivery leaves the flask filled. Each mill owns one flask. Disconnect or save and reload leaves an outstanding flask on its source rack, where another visitor can claim it with **T** without another withdrawal.
 
-[The mill definition](../game/gameplay/River_mill.md) sets geometry and initial conditions. The two initial tank pairs and the existing workshop supply are independent. Water in transit already belongs to the wheel system. Moving a flask between bookmarks is player transport with no simulated lifting cost. The renderer shows committed motion and a reduced channel model. The ordinary river reserve remains separate.
+[The mill definition](../game/gameplay/River_mill.md) sets geometry and initial conditions. The three initial tank pairs and the existing workshop supply are independent. Water in transit already belongs to the wheel system. Moving a flask between bookmarks is player transport with no simulated lifting cost. The renderer shows committed motion and a reduced channel model. The ordinary river reserve remains separate.
 
-**Save compatibility.** SRV1 v4 preserves installation identities, configuration, native physical history, water obligations and replenished timber claims. Loading checks aggregate withdrawals against pending flasks and workshop receipts before replacing the world. Older saves retain their original installations. Start a new game to see mills in a world previously saved without them. Studio uses [separate authored drafts and test saves](Application_Lifecycle.md#development-tools).
+**Save compatibility.** SRV1 v5 checks the static object plan before loading. Keep the plan and MVX files with the version used to save. Versions 4 and 5 preserve installation identities, configuration, native physical history, water obligations and replenished timber claims. Loading checks aggregate withdrawals against pending flasks and workshop receipts before replacing the world. Older saves retain their original installations. Start a new game to see mills in a world previously saved without them. Studio uses [separate authored drafts and test saves](Application_Lifecycle.md#development-tools).
 
 ## River workshop
 
@@ -110,7 +113,7 @@ cmake --build build-cpu --config Release --target spatial_server
 
 The game launchers use `%LOCALAPPDATA%\SpatialEngine\Saves\Terrain` or an override under `%ASLW_SAVE_DIR%\Terrain` or `%SPATIAL_SAVE_DIR%\Terrain` in that order. Embedded and listen modes share the corresponding **shared-grid.srv** or **shared-mesh.srv** slot. Server.cmd uses **dedicated.srv**. The bare server uses **shared-riverlands.srv** in the working directory unless given **--save**. Use one writer per slot. A new run starts fresh unless explicitly resumed or loaded. Closing never overwrites a slot.
 
-An SRV1 envelope carries a format version, frozen recipe, seed, physical step and existing terrain checkpoint with its own validation. Ordinary Terrain saves and old layouts retain their original loader and paths. Worlds without mills or replenishment retain the v1 survey, v2 [trial table](../game/laboratories/README.md) or v3 workshop form. Worlds with mills or replenishment use v4. An older executable cannot read these new records. [Compatibility and fixtures](C3_Controls.md#which-reader-owns-an-older-save). Use the same file with the server's --save and --resume options or a copy in the private world slot. Never rename an independent survey or cabin save into that slot. A bad station prevents publication of the entire replacement. The dedicated --no-labs flag denies access, including for administrators, while restored owners continue running. The session repositions observers on successful reload. It discards old motion, preserves connection identity and command ordering, and rejects actions still addressed to the retired generation. It never stores a network session, client cache or socket in the checkpoint.
+An SRV1 envelope carries a format version, frozen recipe, seed, physical step and existing terrain checkpoint with its own validation. Ordinary Terrain saves and old layouts retain their original loader and paths. New worlds use v5 for a content check alongside the v4 installation records. The historical v1 survey and v2 [trial table](../game/laboratories/README.md) can retain their old envelopes. The v3 workshop control remains available without initial mills. Earlier records have no object revision. An older executable cannot read these new records. [Compatibility and fixtures](C3_Controls.md#which-reader-owns-an-older-save). Use the same file with the server's --save and --resume options or a copy in the private world slot. Never rename an independent survey or cabin save into that slot. A bad station prevents publication of the entire replacement. The dedicated --no-labs flag denies access, including for administrators, while restored owners continue running. The session repositions observers on successful reload. It discards old motion, preserves connection identity and command ordering, and rejects actions still addressed to the retired generation. It never stores a network session, client cache or socket in the checkpoint.
 
 ## Runtime contract
 
@@ -136,7 +139,7 @@ Tile ownership uses floor on both sides of zero. Water uses the tile containing 
 
 A TCP observation lists every included record in key order and names the previously applied serial within the same generation. A retained record can use unchanged bytes, a [checked byte delta](../network/replication/record_delta.hpp) or a full replacement. The encoder shares the current serialized record across peers and chooses the patch against each peer's own confirmed copy. The receiver checks the structure, site, cloud identities, positions and duplicates before exposing the new view. An omitted key retires immediately from presentation, even if the world is paused. Reload and reconnect clear every baseline. A malformed update ends that connection.
 
-TCP protocol 7 retains two protocol 3 shortcuts after the exact prior acknowledgement.
+TCP protocol 8 retains two protocol 3 shortcuts after the exact prior acknowledgement.
 
 - A zero camera count repeats the last complete nearby roster. The sender compares each ID, visit and pose. The receiver checks that the roster includes the current self at its reported pose and fits the population. Changes send the complete list.
 - Each endpoint may keep one serialized water record per peer, up to 64 KiB of payload, for up to 120 publication serials since the last included view. Extra command publications count too. Re-entry always supplies a checked patch or replacement. The receiver reconstructs water against the current geology before displaying it. Dropped leaf pages still require full replacement.

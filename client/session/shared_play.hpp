@@ -29,12 +29,14 @@ class SharedPlay {
     std::jthread service;
     bool busy{};
     unsigned intentTick{};
+    unsigned nextObject{};
     std::array<int,4> lastInput{};
     EyePlayback playback;
     std::chrono::steady_clock::time_point lastDraw{};
     Vec lastEye{};
     std::map<unsigned,unsigned> published;
-    WorkshopScene scene,millScene;
+    WorkshopScene scene;
+    MillScenes millScene;
     MillStudio studio;
     bool atMill() const {
         return client.frame && client.frame->millVisible &&
@@ -58,7 +60,8 @@ public:
         auto p=playback.sample(f.stamp.generation,f.self.visit,f.tick,eye,elapsed/World::step,cut);
         if(p==eye || comparing())return p;
         if(terrain.materialAt(p)!=Rock::air || scene.obstructed(f.workshop,p) ||
-           (f.millVisible && millScene.obstructed(f.mill,p))) {
+           (f.millVisible && millScene.obstructed(f.mill,p)) ||
+           std::ranges::any_of(f.otherMills,[&](auto &v){return millScene.obstructed(v,p);})) {
             playback={};
             return eye;
         }
@@ -88,7 +91,7 @@ public:
         if(client.frame && client.frame->millVisible) {
             auto &f=*client.frame;
             if(!f.workshop.visible || length(f.self.pose.eye-f.mill.definition.origin)<
-                length(f.self.pose.eye-f.workshop.origin))return millScene.project(f.mill);
+                length(f.self.pose.eye-f.workshop.origin))return millScene.project(f.mill,f.otherMills);
         }
         return client.frame ? scene.project(client.frame->workshop) : nullptr;
     }
@@ -138,6 +141,14 @@ public:
             return;
         }
         if(comparing()) {
+            if(k=='O') {
+                unsigned count=unsigned(AuthoredScene::installed().instances.size());
+                if(count) {
+                    busy=!client.inspectSize(10+nextObject%count,g.player);
+                    if(!busy)nextObject=(nextObject+1)%count;
+                }
+                return;
+            }
             if(k==VK_SPACE || (k>='1' && k<='9')) {
                 busy=!client.inspectSize(k==VK_SPACE?0:unsigned(k-'0'),g.player);
                 return;

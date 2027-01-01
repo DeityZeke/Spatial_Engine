@@ -4897,6 +4897,12 @@ int runView(Application &app,Style style,int argc,char **argv) {
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
         size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords+(g.retainSun?SunBounds::count:0)+
                             (g.canopyBins?forest::Canopy::words:0):yard?g.inspection->yard->initialWords():0;
+        auto objectStart=unsigned(pages);
+        std::vector<uint32_t> objects;
+        if(session) {
+            objects=shared::WorkshopScene::objects(objectStart);
+            pages+=objects.size();
+        }
         startup.window=startup.mark();
         if (!baseline) {
             try {
@@ -4915,6 +4921,12 @@ int runView(Application &app,Style style,int argc,char **argv) {
         if (!backend)
             backend = std::make_unique<Vulkan>(shader.c_str(),nullptr,fixed,(modular||surfaces)?prefix.c_str():nullptr,pages,modular,capacity,preview::Presentation::fifo,preview::Retention::none,bins);
         if(terrain)Display::publishAtlas(g,*backend,assets.words);
+        if(!objects.empty()) {
+            Vulkan::Write upload{objectStart,objects};
+            backend->uploadWords({&upload,1});
+            std::cout<<"Authored scene "<<objects.size()*4<<" GPU bytes"<<std::endl;
+            std::vector<uint32_t>().swap(objects);
+        }
         startup.backend=startup.mark();
         if(yard) {
             auto &lib=g.inspection->yard->lib;

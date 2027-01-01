@@ -4,7 +4,7 @@
 
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
-1 January 2027 · **0.1.3:0** adds five bounded [hydraulic machinery routes](Shared_Riverlands.md#watermills) to the previous 35. **40 of 232** IDs have some ordinary coverage and **192** remain open. All 232 full qualification cells remain open. See the [authoring progress and verification scope](Consolidation_Report.md#authoring-progress).
+1 January 2027 · **0.1.4:0** adds GEO-06 and the shared placement subset of GEO-08. **42 of 232** IDs have bounded ordinary routes, up from 40. **190** lack ordinary evidence. All 232 complete historical qualifications remain open. [Authoring and physical progress](Consolidation_Report.md#c3h-ii) records the limits.
 
 The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 

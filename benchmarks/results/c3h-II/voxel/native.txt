@@ -1,0 +1,5 @@
+Stove MVX1 occupied=843241 shaped=9332 chunks=497 metadata_equal=1 unedited_bytes_equal=1 original_bytes=1079179 encoded_bytes=1079179 localized_edit=1 decode_us=4591 encode_us=3665
+Mesh import, coverage, enclosed fill, negative space, MVX editing and publication passed
+Preview volume and rotation checks on 360 template variants, wedge and slab picking and signed chunk crossings passed
+Peak working set observed during original preview profile (sampled, bytes) 47489024
+Peak working set observed during adjacent-chunk preview profile (sampled, bytes) 47509504

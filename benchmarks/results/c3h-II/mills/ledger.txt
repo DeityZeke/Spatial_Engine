@@ -1,0 +1,16 @@
+validated local cluster, 8 sites, excess rejected
+id=401 ticks=0 upstream_kg=1600 race_kg=0 receiver_kg=200 exported_kg=0 gate_and_columns_J=8560.86 race_J=0 rotor_J=0 head_J=0 useful_J=0 loss_J=0 gate_losses_J=0 external_J=0
+id=401 ticks=105 upstream_kg=1393.10385581 race_kg=68.8269197457 receiver_kg=338.069224445 exported_kg=0 gate_and_columns_J=6946.47023849 race_J=474.900686718 rotor_J=38.0821905835 head_J=1614.38976151 useful_J=44.8548335805 loss_J=1061.6416948 gate_losses_J=54.9103558199 external_J=60
+id=401 ticks=195 upstream_kg=1357.63465291 race_kg=0 receiver_kg=441.365347091 exported_kg=1 gate_and_columns_J=6723.03897068 race_J=0 rotor_J=8.43657550226 head_J=1834.93122995 useful_J=100.939992338 loss_J=1736.57636362 gate_losses_J=108.978298493 external_J=117.11020063
+id=401 ticks=578 upstream_kg=900 race_kg=0 receiver_kg=900 exported_kg=0 gate_and_columns_J=5356.26 race_J=0 rotor_J=0 head_J=3204.6 useful_J=207.098951973 loss_J=3002.59069221 gate_losses_J=54.9103558199 external_J=60
+id=401 ticks=578 head_J=3204.6 load_J=207.098951973 loss_J=3002.59069221 pending_bytes=3452 rest_bytes=572
+id=402 ticks=0 upstream_kg=2680 race_kg=0 receiver_kg=500 exported_kg=0 gate_and_columns_J=16261.492 race_J=0 rotor_J=0 head_J=0 useful_J=0 loss_J=0 gate_losses_J=0 external_J=0
+id=402 ticks=90 upstream_kg=2502.37985018 race_kg=37.4716722946 receiver_kg=640.148477529 exported_kg=0 gate_and_columns_J=14710.8012808 race_J=304.244827474 rotor_J=53.816552709 head_J=1550.6907192 useful_J=84.0979031713 loss_J=1112.92074655 gate_losses_J=55.6106893051 external_J=60
+id=402 ticks=165 upstream_kg=2459.88520783 race_kg=0 receiver_kg=719.114792168 exported_kg=1 gate_and_columns_J=14377.4516777 race_J=0 rotor_J=7.23667153356 head_J=1880.90280185 useful_J=177.66650291 loss_J=1705.39450315 gate_losses_J=110.605124256 external_J=116.862479506
+id=402 ticks=843 upstream_kg=1590 race_kg=0 receiver_kg=1590 exported_kg=0 gate_and_columns_J=11081.376 race_J=0 rotor_J=0 head_J=5180.116 useful_J=575.9393539 loss_J=4608.56595679 gate_losses_J=55.6106893051 external_J=60
+id=402 ticks=843 head_J=5180.116 load_J=575.9393539 loss_J=4608.56595679 pending_bytes=2012 rest_bytes=572
+id=403 ticks=0 upstream_kg=1860 race_kg=0 receiver_kg=220 exported_kg=0 gate_and_columns_J=9618.16 race_J=0 rotor_J=0 head_J=0 useful_J=0 loss_J=0 gate_losses_J=0 external_J=0
+id=403 ticks=97 upstream_kg=1670.93287043 race_kg=52.3154025073 receiver_kg=356.751727065 exported_kg=0 gate_and_columns_J=8123.09576407 race_J=374.69793938 rotor_J=67.9835722688 head_J=1495.06423593 useful_J=82.7781839341 loss_J=974.863436853 gate_losses_J=54.7411034926 external_J=60
+id=403 ticks=179 upstream_kg=1634.22591419 race_kg=0 receiver_kg=444.774085811 exported_kg=1 gate_and_columns_J=7875.5724384 race_J=0 rotor_J=13.0486625629 head_J=1740.16081784 useful_J=187.177486793 loss_J=1551.08243995 gate_losses_J=108.852228529 external_J=117.573256232
+id=403 ticks=669 upstream_kg=1040 race_kg=0 receiver_kg=1040 exported_kg=0 gate_and_columns_J=5953.58 race_J=0 rotor_J=0 head_J=3664.58 useful_J=454.26615948 loss_J=3215.57273703 gate_losses_J=54.7411034926 external_J=60
+id=403 ticks=669 head_J=3664.58 load_J=454.26615948 loss_J=3215.57273703 pending_bytes=2732 rest_bytes=572

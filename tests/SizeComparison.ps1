@@ -1,4 +1,4 @@
-param([string]$Build='build-size',[switch]$Network,[switch]$Traditional,[switch]$Motion)
+param([string]$Build='build-unified',[switch]$Network,[switch]$Traditional,[switch]$Motion,[switch]$Objects,[switch]$Profile)
 $ErrorActionPreference="Stop"
 . "$PSScriptRoot/DesktopProbe.ps1"
 $build=(Resolve-Path -LiteralPath $Build).Path
@@ -80,6 +80,26 @@ try{
     [SpatialMenuProbe]::Click($win,1110,112)
     Wait-ComparisonEvent 'Result Size comparison OK'
     Save-ComparisonFrame overview
+    if($Objects -or $Profile){
+        foreach($item in 'stool','mug','flower','stove','second-stool'){
+            [SpatialMenuProbe]::Key($win,79)
+            Wait-ComparisonEvent 'Result Inspect size OK'
+            Save-ComparisonFrame $item
+            if($Profile -and $item -in 'mug','stove'){
+                $old=@(Get-ChildItem -LiteralPath $build -Filter 'profile-*.csv').Count
+                [SpatialMenuProbe]::Key($win,114)
+                foreach($key in 37,39,39,37,37,39,39,37){[SpatialMenuProbe]::Hold($win,$key,350)}
+                [SpatialMenuProbe]::Key($win,115)
+                Start-Sleep -Milliseconds 550
+                $files=@(Get-ChildItem -LiteralPath $build -Filter 'profile-*.csv' | Sort-Object LastWriteTime)
+                if($files.Count -ne $old+1){throw 'Missing frame profile'}
+                Copy-Item -LiteralPath $files[-1].FullName -Destination "$folder/$item.csv"
+                [SpatialMenuProbe]::Key($win,114)
+            }
+        }
+        [SpatialMenuProbe]::Key($win,32)
+        Wait-ComparisonEvent 'Result Inspect size OK'
+    }
     [SpatialMenuProbe]::Hold($win,68,380)
     Save-ComparisonFrame walk
     if($Motion){

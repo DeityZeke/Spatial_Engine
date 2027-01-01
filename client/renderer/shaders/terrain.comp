@@ -65,6 +65,11 @@ bool shapedPoint(vec3 p){
 struct WindTrail {vec3 centre; float width; vec3 normal; float height; float speed,phase; vec2 pad;};
 #ifdef SHARED_SURVEY
 struct SiteNode {vec3 lo; uint end; vec3 hi; uint colour;};
+struct MillPose {
+    vec3 origin; float time;
+    vec2 yaw,rotor,shaft; float lift,clutch;
+    float bearing; uint begin,end,pad;
+};
 #endif
 layout(std430,binding=2) readonly buffer Indicators {
     vec4 basis;
@@ -72,9 +77,8 @@ layout(std430,binding=2) readonly buffer Indicators {
 #ifdef SHARED_SURVEY
     vec3 siteOrigin; float siteTime;
     float watts,plateC,flowKg,shaftFlow;
-    float burning,bearingHeight,sashOpen,doorOpen;
-    vec2 millYaw,rotorAngle,shaftAngle;
-    float gateLift,millClutch;
+    float burning; uint millCount; float sashOpen,doorOpen;
+    MillPose mills[8];
     SiteNode parts[];
 #endif
 };
@@ -1417,7 +1421,7 @@ void main(){
         // Finish subpixel coverage of the distant ridgeline before
         // introducing nearby silhouettes, including the other players.
         if((reserved>>2)>0u) {
-            if(bearingHeight>0.)c=millSurface(c,normalize(ray),depth);
+            if(millCount>0u)c=millSurface(c,normalize(ray),depth);
             else c=workshopSurface(c,normalize(ray),depth);
         }
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);

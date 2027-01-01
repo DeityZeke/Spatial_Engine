@@ -6,9 +6,44 @@ float scaleRule(float x,float pitch,float thickness,float footprint) {
     return (1.-smoothstep(lineWidth,lineWidth+footprint,dist))*
            (1.-smoothstep(.18,.49,footprint/pitch));
 }
+#include "mvx_volume.glsl"
+vec3 quarterTurn(vec3 p,uint yaw){
+    if(yaw==1u)return vec3(p.z,p.y,-p.x);
+    if(yaw==2u)return vec3(-p.x,p.y,-p.z);
+    if(yaw==3u)return vec3(-p.z,p.y,p.x);
+    return p;
+}
+bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
+    uint start=words[words.length()-1],count=words[start];
+    bool found=false;
+    [[dont_unroll]] for(uint i=0;i<count;i++){
+        uint k=start+1u+i*6u;
+        mvxOffset=words[k];
+        vec3 offset=uintBitsToFloat(uvec3(words[k+1u],words[k+2u],words[k+3u]));
+        uint yaw=words[k+4u],inverseYaw=(4u-yaw)&3u;
+        varyCells=words[k+5u]!=0u;
+        if(volume(quarterTurn(o-offset,inverseYaw),safeDirection(quarterTurn(d,inverseYaw)),vec4(0),shadow,h)){
+            if(shadow)return true;
+            h.normal=quarterTurn(h.normal,yaw);
+            found=true;
+        }
+    }
+    return found;
+}
 vec3 comparisonScene(vec3 d,inout float hit) {
     vec3 n;
     uint index=workshopRay(eye,d,hit,n,false);
+    Hit sampleHit;
+    sampleHit.t=hit;
+    if(authoredRay(eye,d,false,sampleHit)){
+        hit=sampleHit.t;
+        vec3 lamp=normalize(vec3(-.49,.87,-.43));
+        vec3 normal=sampleHit.normal;
+        float diffuse=max(0.,dot(normal,lamp));
+        Hit shadow; shadow.t=16.;
+        if(diffuse>0. && authoredRay(eye+d*hit+normal*.00004,lamp,true,shadow))diffuse=0.;
+        return sampleHit.albedo*(.69+.18*normal.y+.42*diffuse-.15*normal.x)*sampleHit.ao;
+    }
     if(index==(reserved>>2)) {
         vec3 space=mix(vec3(.027,.052,.103),vec3(.155,.262,.335),exp(-4.*abs(d.y+.02)));
         vec3 star=d*215.;
@@ -58,6 +93,8 @@ vec3 comparisonScene(vec3 d,inout float hit) {
         vec3 ignore;
         float reach=16.;
         if(workshopRay(p+n*.00004,lamp,reach,ignore,true)<(reserved>>2))lit=0.;
+        Hit shadow; shadow.t=16.;
+        if(lit>0. && p.x>2. && authoredRay(p+n*.00004,lamp,true,shadow))lit=0.;
     }
     float contact=tag==18u?.14*exp(-10.*max(0.,p.y/size.y)):0.;
     vec3 colour=base*(.57+.18*n.y+.43*lit-.16*n.x-contact);

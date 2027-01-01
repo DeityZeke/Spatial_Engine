@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.3 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.4 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -316,6 +316,15 @@ if(SPATIAL_CLEARING)
     target_sources(clearing PRIVATE game/laboratories/sluice_lab.cpp game/laboratories/wheel_lab.cpp)
     target_link_libraries(clearing PUBLIC Threads::Threads spatial_hydraulics chamber_fixture dry_fork_fixture gallery_air_fixture)
     add_executable(mill_author EXCLUDE_FROM_ALL tools/mill_author.cpp)
+    target_sources(clearing PRIVATE game/content/authored.cpp game/gameplay/authored_scene.cpp)
+    add_executable(place_object EXCLUDE_FROM_ALL tools/place_object.cpp)
+    target_link_libraries(place_object PRIVATE clearing)
+    file(GLOB scene_assets CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/game/content/objects/*.mvx")
+    foreach(asset IN LISTS scene_assets)
+        get_filename_component(filename "${asset}" NAME)
+        configure_file("${asset}" "${CMAKE_CURRENT_BINARY_DIR}/objects/${filename}" COPYONLY)
+    endforeach()
+    configure_file(game/content/objects/scene.txt "${CMAKE_CURRENT_BINARY_DIR}/objects/scene.txt" COPYONLY)
     target_link_libraries(mill_author PRIVATE clearing)
     configure_file(game/content/riverlands.mills ${CMAKE_CURRENT_BINARY_DIR}/riverlands.mills COPYONLY)
     add_library(voxel_mesh EXCLUDE_FROM_ALL tools/voxel_mesh.cpp)
@@ -518,6 +527,12 @@ if(SPATIAL_CLEARING)
         add_executable(voxel_mesh_tests tests/voxel_mesh.cpp)
         target_link_libraries(voxel_mesh_tests PRIVATE voxel_mesh)
         add_test(NAME voxel_mesh COMMAND voxel_mesh_tests)
+        add_executable(voxel_preview_tests tests/voxel_preview.cpp)
+        target_link_libraries(voxel_preview_tests PRIVATE voxel_mesh)
+        add_test(NAME voxel_preview COMMAND voxel_preview_tests)
+        add_executable(authored_scene_tests tests/authored_scene.cpp)
+        target_link_libraries(authored_scene_tests PRIVATE clearing)
+        add_test(NAME authored_scene COMMAND authored_scene_tests)
         foreach(suite IN ITEMS shared_stations replay_station land_sites geometry_sites air_drive_sites station_sound river_workshop mill_session lab_transactions)
             add_executable(${suite}_tests tests/${suite}.cpp)
             target_link_libraries(${suite}_tests PRIVATE shared_session)
@@ -961,7 +976,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         client/renderer/shaders/chisel.glsl client/renderer/shaders/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
     list(APPEND terrain_sources client/renderer/shaders/instrument.glsl client/renderer/shaders/workshop.glsl
-        client/renderer/shaders/comparison.glsl client/renderer/shaders/mill.glsl)
+        client/renderer/shaders/comparison.glsl client/renderer/shaders/mill.glsl client/renderer/shaders/mvx_volume.glsl)
     set(bin_shaders)
     # Diagnostic variants replace the colour buffer with exact work counts.
     # Keep these off the normal build and out of performance runs.
@@ -1009,12 +1024,12 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         set(output "${CMAKE_CURRENT_BINARY_DIR}/surface.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DRASTER=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" client/renderer/shaders/pixel.glsl VERBATIM)
+            DEPENDS "${input}" client/renderer/shaders/pixel.glsl client/renderer/shaders/mvx_volume.glsl VERBATIM)
         list(APPEND raster "${output}")
         set(output "${CMAKE_CURRENT_BINARY_DIR}/yard.${stage}.spv")
         add_custom_command(OUTPUT "${output}"
             COMMAND "${GLSL_VALIDATOR}" -V -DRASTER=1 -DYARD=1 "${CMAKE_CURRENT_SOURCE_DIR}/${input}" -o "${output}"
-            DEPENDS "${input}" client/renderer/shaders/pixel.glsl VERBATIM)
+            DEPENDS "${input}" client/renderer/shaders/pixel.glsl client/renderer/shaders/mvx_volume.glsl VERBATIM)
         list(APPEND raster "${output}")
     endforeach()
     foreach(stage vert frag cull comp)
@@ -1034,7 +1049,7 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
     endforeach()
     add_custom_command(OUTPUT "${inspection}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/inspection.comp" -o "${inspection}"
-        DEPENDS client/renderer/shaders/inspection.comp client/renderer/shaders/pixel.glsl VERBATIM)
+        DEPENDS client/renderer/shaders/inspection.comp client/renderer/shaders/pixel.glsl client/renderer/shaders/mvx_volume.glsl VERBATIM)
     add_custom_command(OUTPUT "${shader}"
         COMMAND "${GLSL_VALIDATOR}" -V "${CMAKE_CURRENT_SOURCE_DIR}/client/renderer/shaders/woodland.comp" -o "${shader}"
         DEPENDS client/renderer/shaders/woodland.comp client/renderer/shaders/pixel.glsl VERBATIM)

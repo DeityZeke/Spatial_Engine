@@ -4,6 +4,8 @@
 
 ## Finding
 
+The [authored object bay](../game/gameplay/Authored_scene.md) reuses local rigid frames, native planes and clipped convex volumes for ray hits, end-position body checks and per-palette geometric amounts. Occupied volumes can establish contact or visibility. A colour or a measured volume alone supplies no mass, impulse response, support strength or transferable inventory. The [scene controls](../tests/authored_scene.cpp) check negative space, orientation, placement refusal and definition reuse.
+
 The mechanical experiments have no second persistent world directory, coordinate system or general geometry store. They **did** have a separate broad phase in the sphere solver. The same axis-selection idea also appeared in the material support validator. The two paths now share the sweep axis calculation. Material validation still checks positive-volume intersections. The sphere solver uses the common closed bounds query. The solver still predicts swept extents and evaluates the actual contact law.
 
 The greater risk is promoting a lab's convenient input model to permanent world state. For example, a `Body3` stores its own pose, density and dimensions. That is sufficient to run a numerical control in isolation. Giving it a permanent independent copy of a moving `MaterialAssembly`’s pose and mass would leave two writers after a cut. [M3e](../benchmarks/results/Moving_Material.md) now publishes movement and cuts together for a bounded assembly trial. General contact between moving assemblies and simultaneous edits across owners still need coordinated publication.

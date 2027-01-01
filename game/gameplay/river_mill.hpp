@@ -9,7 +9,9 @@ namespace shared {
 
 class RiverMill {
 public:
-    static constexpr unsigned capacity=2;
+    // Per-world admission budget. Storage follows the actual site count.
+    static constexpr unsigned capacity=8;
+    static constexpr double visibility=80.;
     static constexpr double travel=.30;
     enum class Operation {gate,brake,load,clutch};
     struct Definition {
@@ -74,6 +76,7 @@ public:
     void save(const std::filesystem::path &,Terrain &) const;
     void set(Terrain &,size_t index,D);
     void insert(Terrain &,D);
+    void duplicateNear(Terrain &,size_t index,unsigned id);
     void erase(size_t index);
     static D place(Terrain &,D);
 };

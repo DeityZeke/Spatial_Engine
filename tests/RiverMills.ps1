@@ -110,20 +110,11 @@ try {
         Save-MillView $a original
         $base=$a.state
         if(!$base.studio -or !$base.editing -or !$base.visible){throw 'No editor'}
-        # Reject full plans. Select and remove the second site, then check
-        # that the last site cannot be removed from the playable preview.
-        if($base.count -gt 1) {
-            Send-MillKey $a 45
-            Save-MillView $a full
-            Send-MillKey $a 9 'Generation [0-9]+'
-            Send-MillKey $a 46 'Generation [0-9]+'
-        }
-        Send-MillKey $a 46
-        Save-MillView $a refused
-        if($a.state.count -ne 1 -or $a.state.id -ne $base.id){throw 'Unsafe deletion'}
+        if($base.count -ne 3){throw 'Expected the three authored sites'}
         Send-MillKey $a 45 'Generation [0-9]+'
         Save-MillView $a duplicate
-        if($a.state.id -eq $base.id -or $a.state.count -ne 2){throw 'Duplicate shares identity'}
+        if($a.state.id -eq $base.id -or $a.state.count -ne 4){throw 'Duplicate shares identity'}
+        $copy=$a.state
         [SpatialMenuProbe]::Click((Get-MillWindow $a),290,140)
         Wait-MillEvent $a 'Generation [0-9]+'
         Save-MillView $a adjusted
@@ -138,13 +129,13 @@ try {
         Send-MillKey $a 39 'Generation [0-9]+'
         Save-MillView $a moved
         $moved=$a.state
-        if($moved.x -ne -479){throw 'Wrong position'}
+        if($moved.x -ne $copy.x+1){throw 'Wrong position'}
         Send-MillKey $a 118
         Save-MillView $a saved
         if(!(Test-Path "$($a.dir)/Studio/river-mills.aslw")){throw 'No draft'}
         Send-MillKey $a 46 'Generation [0-9]+'
         Send-MillKey $a 119 'Generation [0-9]+'
-        Send-MillKey $a 9 'Generation [0-9]+'
+        foreach($i in 1..3){Send-MillKey $a 9 'Generation [0-9]+'}
         Save-MillView $a reloaded
         foreach($field in 'count','id','x','z','yaw','radius') {
             if($a.state[$field] -ne $moved[$field]){throw "Draft lost $field"}
@@ -154,6 +145,15 @@ try {
         Start-Sleep -Milliseconds 1200
         Save-MillView $a test
         if($a.state.editing -or $a.state.work -le 0){throw 'Edited world did not drive its load'}
+        Send-MillKey $a 117
+        Send-MillKey $a 46 'Generation [0-9]+'
+        foreach($i in 1..2){
+            Send-MillKey $a 9 'Generation [0-9]+'
+            Send-MillKey $a 46 'Generation [0-9]+'
+        }
+        Send-MillKey $a 46
+        Save-MillView $a refused
+        if($a.state.count -ne 1 -or $a.state.id -ne $base.id){throw 'Unsafe deletion'}
         Exit-MillViewer $a
         Write-Host 'Studio editing and playback passed'
         return
@@ -183,7 +183,7 @@ try {
     foreach($k in 35,38,38,13){[SpatialMenuProbe]::Key($menu,$k)}
     Wait-MillEvent $a 'Result Mill OK'
     Save-MillView $a first
-    if(!$a.state.visible -or $a.state.studio -or $a.state.count -ne 2){throw 'Expected a pair of Riverlands sites'}
+    if(!$a.state.visible -or $a.state.studio -or $a.state.count -ne 3){throw 'Expected three Riverlands sites'}
     $original=$a.state
     if($Profile) {
         # Profile full rendering of a working and a stopped mill. A gentle
@@ -212,6 +212,9 @@ try {
     Send-MillKey $a 113 'Result Next mill OK'
     Save-MillView $a second -Clean
     if($a.state.id -eq $original.id -or $a.state.radius -eq $original.radius){throw 'No second geometry'}
+    Send-MillKey $a 113 'Result Next mill OK'
+    Save-MillView $a third -Clean
+    if($a.state.id -ne 403 -or $a.state.radius -ne 660){throw 'No third geometry'}
     Send-MillKey $a 112 'Result Mill OK'
     Send-MillKey $a 86 'Result Clutch OK'
     Send-MillKey $a 76 'Result Mill load At limit'

@@ -274,10 +274,18 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
                     // The root bounds in plan coincide with the pad.
                     // Omit decorative shoots through the floor and paving.
                     if(seen && (reserved>>2)>0u) {
-                        vec2 local=eye.xz+ray.xz*hit-siteOrigin.xz;
-                        if(bearingHeight>0.)local=mat2(millYaw,-millYaw.y,millYaw.x)*local;
-                        if(all(greaterThanEqual(local,parts[0].lo.xz)) && all(lessThan(local,parts[0].hi.xz)))
-                            seen=false;
+                        vec2 worldPoint=eye.xz+ray.xz*hit;
+                        [[dont_unroll]] for(uint i=0u;i<max(millCount,1u);++i) {
+                            vec2 local=worldPoint-siteOrigin.xz;
+                            uint root=0u;
+                            if(millCount>0u) {
+                                vec2 axis=mills[i].yaw;
+                                local=mat2(axis,-axis.y,axis.x)*(worldPoint-mills[i].origin.xz);
+                                root=mills[i].begin;
+                            }
+                            if(all(greaterThanEqual(local,parts[root].lo.xz)) && all(lessThan(local,parts[root].hi.xz)))
+                                seen=false;
+                        }
                     }
 #endif
                     if(seen) {

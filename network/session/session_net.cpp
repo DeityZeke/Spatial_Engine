@@ -209,7 +209,8 @@ void readPages(Reader &r,Decoded &cache,const std::shared_ptr<Frame> &f,const Wo
 void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded &cache) {
     auto decoded=cache.frame?cache.frame->stamp:Proof{};
     Reader r{bytes};
-    valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.seed);
+    valid(r.get()==state && r.get()==protocol && r.get()==recipe && r.get()==decoder.seed &&
+          r.wide()==AuthoredScene::installed().revision);
     auto f=std::make_shared<Frame>();
     f->stamp=proof(r);
     auto stamp=f->stamp;
@@ -220,13 +221,32 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
     const auto header=r.get();
     if(header&installationFlag)f->workshop=readWorkshop(r,*f);
     auto mill=r.get();
-    f->millCount=mill&3;f->millIndex=(mill>>2)&1;
-    f->millVisible=mill&8;f->carryingWater=mill&16;f->waterWaiting=mill&32;
-    valid(mill<64 && f->millCount<=RiverMill::capacity && (!mill || f->millIndex<f->millCount));
+    static_assert(RiverMill::capacity<=8);
+    f->millCount=mill&15;f->millIndex=(mill>>4)&7;
+    f->millVisible=mill&128;f->carryingWater=mill&256;f->waterWaiting=mill&512;
+    unsigned others=mill>>10;
+    valid(f->millCount<=RiverMill::capacity && (!mill || f->millIndex<f->millCount) &&
+          (f->millVisible ? others<f->millCount : !others && !f->waterWaiting));
     if(f->millVisible) {
         f->millRevision=r.get();
         f->mill=RiverMill::readView(r);
-        valid(f->mill.ticks<=f->physical && length(f->self.pose.eye-f->mill.definition.origin)<=80.00001);
+        auto distance=[&](const RiverMill::View &v) {
+            auto d=length(f->self.pose.eye-v.definition.origin);
+            valid(v.ticks<=f->physical && d<=RiverMill::visibility+.00001);
+            return d;
+        };
+        auto nearest=distance(f->mill);
+        if(others) {
+            std::array<RiverMill::Definition,RiverMill::capacity> visible;
+            visible[0]=f->mill.definition;
+            f->otherMills.reserve(others);
+            for(unsigned i=0;i<others;++i) {
+                auto &v=f->otherMills.emplace_back(RiverMill::readView(r));
+                valid(distance(v)+.00001>=nearest);
+                visible[i+1]=v.definition;
+            }
+            RiverMill::validate({visible.data(),others+1});
+        }
     }
     const auto station=header&~installationFlag;
     if(station) {
@@ -276,7 +296,8 @@ void Listener::receive(Connection &c,View bytes) {
     Reader r{bytes};
     auto kind=r.get();
     if(!c.link) {
-        valid(kind==hello && r.get()==protocol && r.get()==recipe && r.get()==seed && r.rest.empty());
+        valid(kind==hello && r.get()==protocol && r.get()==recipe && r.get()==seed &&
+              r.wide()==AuthoredScene::installed().revision && r.rest.empty());
         c.link=host.open(delegate,wake);
         delegate=false;
         return;
@@ -317,16 +338,19 @@ void Listener::publish(net::Peer peer,Connection &c) {
     if(!batch.frame)return;
     auto &f=*batch.frame;
     Writer w;w.put(state);w.put(protocol);w.put(recipe);w.put(seed);
+    w.wide(AuthoredScene::installed().revision);
     put(w,f.stamp);
     w.wide(f.tick);w.wide(f.physical);w.wide(f.debt);
     w.put(f.admin);w.put(f.population);put(w,f.self);
     bool workshop=f.workshop.visible || f.workshop.revision;
     w.put((f.station>=0?unsigned(stations[f.station].id):0) | (workshop?installationFlag:0));
     if(workshop)putWorkshop(w,f.workshop);
-    w.put(f.millCount | f.millIndex<<2 | f.millVisible<<3 | f.carryingWater<<4 | f.waterWaiting<<5);
+    w.put(f.millCount | f.millIndex<<4 | f.millVisible<<7 | f.carryingWater<<8 |
+          f.waterWaiting<<9 | unsigned(f.otherMills.size())<<10);
     if(f.millVisible) {
         w.put(f.millRevision);
         RiverMill::writeView(w,f.mill);
+        for(auto &v:f.otherMills)RiverMill::writeView(w,v);
     }
     if(f.station>=0) {
         const auto &s=f.sample;
@@ -432,13 +456,14 @@ Remote::~Remote() {link->close();thread.join();}
 void Remote::run(std::uint16_t port,const WorldBasis &decoder) {
     try {
         auto peer=wire.connect("127.0.0.1",port);
-        Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);send(wire,peer,w);
+        Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);
+        w.wide(AuthoredScene::installed().revision);send(wire,peer,w);
         Decoded cache;
         auto last=Clock::now();
         while(!link->closed) {
             for(auto &e:wire.poll(wake?50:2)) {
                 if(e.kind==net::Event::disconnected) {
-                    link->close(cache.frame?"Server disconnected":"Join refused. Check server capacity, protocol and world seed.");
+                    link->close(cache.frame?"Server disconnected":"Join refused. Check capacity, protocol, seed and object files.");
                     return;
                 }
                 if(e.kind==net::Event::frame) {

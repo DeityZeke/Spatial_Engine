@@ -5,6 +5,7 @@
 #include "river_workshop.hpp"
 #include "river_mill.hpp"
 #include "size_comparison.hpp"
+#include "authored_scene.hpp"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -18,7 +19,8 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=7,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,millSaveVersion=4,recipe=0x52563131;
+inline constexpr unsigned protocol=8,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,
+                          millSaveVersion=4,objectSaveVersion=5,recipe=0x52563131;
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn,
     suspend,resume,visit,operate,
@@ -71,6 +73,9 @@ struct Frame {
     Readings readings;
     WorkshopView workshop;
     RiverMill::View mill;
+    // Only the nearest mill can receive controls. Other sites within
+    // the projection radius still have visible, collidable geometry.
+    std::vector<RiverMill::View> otherMills;
     unsigned millCount{},millIndex{},millRevision{};
     bool millVisible{},carryingWater{},waterWaiting{},authoring{};
 };
@@ -141,6 +146,7 @@ class Authority {
         std::vector<Receipt> receipts;
     };
     Options options;
+    bool historicalEnvelope{}; // v1/v2 round trips and dedicated v3 workshop control
     std::unique_ptr<Terrain> land;
     std::unique_ptr<RiverWorkshop> workshop;
     struct Mill {

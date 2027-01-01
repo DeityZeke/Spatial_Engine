@@ -216,6 +216,19 @@ void authored(Terrain &t,const MillPlan &plan) {
     reject([&]{current.set(t,0,bad);});
     check(current.sites==plan.sites);
     current.sites.resize(1);
+    if(d.id==401 && d.origin.x==-480 && d.origin.z==-298) {
+        auto cluster=current;
+        for(unsigned i=1;i<Mill::capacity;++i)cluster.duplicateNear(t,0,900+i);
+        const auto full=cluster.sites;
+        check(full.size()==Mill::capacity);
+        reject([&]{cluster.duplicateNear(t,0,998);});
+        check(cluster.sites==full);
+        auto duplicate=full[1];
+        duplicate.id=d.id;
+        reject([&]{cluster.insert(t,duplicate);});
+        check(cluster.sites==full);
+        std::cout<<"validated local cluster, "<<full.size()<<" sites, excess rejected\n";
+    }
     reject([&]{current.insert(t,d);});
     auto duplicate=d;
     duplicate.id=999;
@@ -296,7 +309,7 @@ void profile(Terrain &t,const MillPlan &plan) {
         std::cout<<name<<','<<n<<','<<us[n/2]<<','<<us[n*95/100]<<','<<us[n*99/100]<<','<<us.back()
                  <<','<<requests::count<<','<<requests::bytes<<'\n';
     };
-    check(plan.sites.size()==2);
+    check(plan.sites.size()>=2);
     Mill a(plan.sites[0]),b(plan.sites[1]);
     std::cout<<"operation,samples,p50_us,p95_us,p99_us,max_us,alloc_requests,requested_bytes\n";
     measure("pair_held",4096,[&]{a.advance();b.advance();});
@@ -315,7 +328,7 @@ void profile(Terrain &t,const MillPlan &plan) {
                                             b.blocks(b.approach().eye,b.definition().origin);});
     measure("single_save",1024,[&]{sink+=a.checkpoint().size();});
     measure("single_restore",128,[&]{sink+=Mill::restore(bytes).active();});
-    measure("pair_validate",128,[&]{Mill::validate(t,plan.sites);});
+    measure("pair_validate",128,[&]{Mill::validate(t,{plan.sites.data(),2});});
     check(sink>0);
 }
 }

@@ -230,6 +230,13 @@ foreach($family in $families.Keys){
         }elseif($ordinary -eq 'Shared subset'){
             $physical=$save=$remote='P1'
         }
+        if($id -in 'GEO-06','GEO-08'){
+            $ordinary='Objects'
+            $authority='World'
+            $physical=$save=$remote='Site'
+            $prior='Site'
+            $route="Bay / $route"
+        }
         if($id -in 'HYD-01','HYD-02','HYD-03','HYD-04','HYD-05'){
             $ordinary='Mill'
             $authority='World'
@@ -270,11 +277,12 @@ $doc=@(
     ''
     '## Workshop scope'
     ''
-    'The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. The [mills](Shared_Riverlands.md#watermills) add five more, bringing ordinary access to **40** IDs. **192** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.'
+    'The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. The [mills](Shared_Riverlands.md#watermills) add five more and the authored bay adds two, bringing ordinary access to **42** IDs. **190** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.'
     ''
     '- World and Site mean only the installed path. The final three columns track physical participation, restoration and remote access for ordinary play. Session and P1 retain earlier subset evidence. N/A marks displays with no persistent physical identity, host operations with no body to install and ephemeral observer or network work that cannot be restored as world state. Open includes unassessed cases. Trial experiments have separate persistence and host controls. Combined Site is the [common-world test](../tests/river_workshop.cpp) plus [owner checks](../tests/river_hearth.cpp) and [graphical route](../tests/Workshop.ps1).'
     '- LAND-03/25/26/27 cover fitted terrain, intact excavation and the felled oak. MAT-06 covers saw, splitting and a finite charge. HEAT-04/09 cover exchange and the fixed range. FIRE-01/02/04/05 cover the local shaft, layers, tracer and restricted burn. WATER-02/04/05 cover pan, cup transfer and gravity discharge. Site does not certify moving a hot pan, pane runoff, regional atmosphere or general construction.'
     '- HYD-01 through HYD-05 cover the installed gate, fixed gearing, loaded shaft, discrete rack coupling and delayed race. See [native controls](../tests/river_mill.cpp), [authority](../tests/mill_session.cpp) and [desktop checks](../tests/RiverMills.ps1). The two equal-area tanks use a fixed race delay and a mean jet. Governors, arbitrary networks and general race geometry remain outside this scope.'
+    '- GEO-06 and GEO-08 cover [shaped inspection and immutable sharing](../game/gameplay/Authored_scene.md) with [server checks](../tests/shared_session.cpp) and [desktop views](../benchmarks/results/c3h-II/README.md). Independent detachment, live edits and physical material recovery remain open. Site persistence here means a pinned content revision with matching definitions.'
     ''
     '## Reading each family'
     ''

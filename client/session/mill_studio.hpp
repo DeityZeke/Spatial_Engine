@@ -108,16 +108,9 @@ public:
             case VK_RETURN:break;
             case VK_DELETE:candidate.erase(index);index=0;break;
             case VK_INSERT:{
-                if(candidate.sites.size()>=RiverMill::capacity)
-                    throw std::invalid_argument("Both sites occupied. Remove a site before duplicating.");
-                auto d=plan.sites.at(index);
-                d.id=highWater+1;
-                // Offer a surveyed, free landing. The normal placement
-                // checks still apply, including support and tree clearance.
-                bool first=std::hypot(d.origin.x+480,d.origin.z+106)>160.;
-                d.origin=first?Vec{-480,0,-106}:Vec{-480,0,-298};
-                candidate.insert(land,MillPlan::place(land,d));
+                candidate.duplicateNear(land,index,highWater+1);
                 index=candidate.sites.size()-1;
+                info="New ID on a free nearby pad. Independent initial supplies.";
                 break;
             }
             case VK_F7:
@@ -170,7 +163,7 @@ public:
         row(9,"World X","%.0f m",d.origin.x);
         row(10,"World Z","%.0f m",d.origin.z);
         line(14,447,cream,"%s","WASD Fly    E / Q Height    Drag Look    Tab Select site    Enter Restart test");
-        line(14,477,cream,"%s","Up / Down Select field    Left / Right Adjust    Ins Duplicate    Del Remove");
+        line(14,477,cream,"Up / Down Select field    Left / Right Adjust    Ins Duplicate nearby    Del Remove    %u max",RiverMill::capacity);
         line(14,507,mint,"%s","F7 Save draft    F8 Load draft    F6 Edit or play     /     Each edit restarts the test world");
     }
 };

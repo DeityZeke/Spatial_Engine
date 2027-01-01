@@ -1,40 +1,63 @@
-// Win32 authoring view. Each face in the pick buffer refers to an occupied
-// cell and a signed side. Paint, remove and add all edit the same MVX blocks.
+#include "voxel_preview.inl"
 struct Panel {
-    struct Side {Key p; int axis,sign; unsigned color;};
-    struct Edit {Key p;unsigned before;};
-    HWND window{},resolution{},solid{},up{},rebuild{},undo{},saveAs{};
+    HWND window{},resolution{},solid{},up{},rebuild{},undo{},redo{},saveAs{},profile{},detail{},vary{};
+    std::array<HWND,7> fields{};
     HFONT font{};
     Object model;
     Path source;
     Options options;
-    std::vector<Side> sides;
-    std::vector<Edit> history;
-    std::vector<unsigned> pixels,ids;
+    SkinList sides;
+    struct Delta { Key p;unsigned before,after; };
+    using Change=std::vector<Delta>;
+    std::vector<Change> history,future;
+    std::optional<Key> selected,hover;
+    Canvas view;
     Vec center{};
-    double span=1,yaw=.54,tilt=.32,zoom=1;
-    int width{},height{},lastX{},lastY{};
-    bool orbit{},dirty{};
-    unsigned brush=11;
-    static constexpr int top=60,bottom=98;
-    enum {Import=1,Create,Save,Rebuild,Undo,Home};
+    double span=14,yaw=.54,tilt=.32,zoom=1;
+    int width{},height{},lastX{},lastY{},drag{};
+    bool dirty{},setting{},preview{};
+    unsigned brush=17,shape{},orientation{};
+    static constexpr int top=102,bottom=122,left=282;
+    enum {Import=1,Create,Save,Rebuild,Undo,Home,Redo,Add,Paint,Erase,Sample,TurnX,TurnY,TurnZ,Reset,
+          Front,Side,Top,Three,Preview,Stamp,Variation,Profile,Pitch};
+    int mode=Add;
+    std::wstring message;
+    static std::wstring wide(const std::string &s) {
+        if(s.empty())return {};
+        int n=MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),nullptr,0);
+        std::wstring out(n,L' ');
+        MultiByteToWideChar(CP_UTF8,0,s.data(),int(s.size()),out.data(),n);
+        return out;
+    }
     void controls() {
-        font=CreateFontW(-16,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+        font=CreateFontW(-15,0,0,0,FW_MEDIUM,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
                          OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,0,L"Segoe UI");
-        auto control=[&](const wchar_t *type,const wchar_t *text,int x,int w,int id,DWORD style=0) {
-            auto child=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|WS_TABSTOP|style,x,14,w,
-                std::wstring_view(type)==L"COMBOBOX"?250:32,window,reinterpret_cast<HMENU>(INT_PTR(id)),
+        auto control=[&](int x,int y,int w,int id,const wchar_t *text,const wchar_t *type=L"BUTTON",DWORD style=0) {
+            auto child=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|WS_TABSTOP|style,x,y,w,
+                std::wstring_view(type)==L"COMBOBOX"?280:27,window,reinterpret_cast<HMENU>(INT_PTR(id)),
                 GetModuleHandleW(nullptr),nullptr);
             SendMessageW(child,WM_SETFONT,WPARAM(font),TRUE);
             return child;
         };
-        control(L"BUTTON",L"Import / Open",14,122,Import);
-        control(L"BUTTON",L"New",143,60,Create);
-        saveAs=control(L"BUTTON",L"Save MVX...",210,106,Save);
-        undo=control(L"BUTTON",L"Undo",323,62,Undo);
-        control(L"BUTTON",L"Fit",392,52,Home);
-        control(L"STATIC",L"Longest side",468,99,0,SS_CENTERIMAGE);
-        resolution=control(L"COMBOBOX",L"",566,73,0,CBS_DROPDOWNLIST);
+        auto label=[&](int x,int y,int w,const wchar_t *text){control(x,y,w,0,text,L"STATIC",SS_CENTERIMAGE);};
+        auto combo=[&](int x,int y,int w,int id,std::initializer_list<const wchar_t *> items) {
+            auto h=control(x,y,w,id,L"",L"COMBOBOX",CBS_DROPDOWNLIST);
+            for(auto s:items)SendMessageW(h,CB_ADDSTRING,0,LPARAM(s));
+            SendMessageW(h,CB_SETCURSEL,0,0);
+            return h;
+        };
+        control(8,4,54,Create,L"New");
+        control(65,4,112,Import,L"Open / Import");
+        saveAs=control(180,4,93,Save,L"Save MVX...");
+        undo=control(282,4,60,Undo,L"Undo");
+        redo=control(345,4,60,Redo,L"Redo");
+        control(419,4,52,Home,L"Fit");
+        control(474,4,57,Front,L"Front");
+        control(534,4,50,Side,L"Side");
+        control(587,4,48,Top,L"Top");
+        control(638,4,50,Three,L"3D");
+        label(705,4,82,L"Mesh cells");
+        resolution=combo(787,4,65,0,{});
         for(unsigned size:{16u,32u,48u,64u,96u,128u,160u,192u,options.cells}) {
             auto txt=std::to_wstring(size);
             int i=int(SendMessageW(resolution,CB_FINDSTRINGEXACT,-1,LPARAM(txt.c_str())));
@@ -42,48 +65,69 @@ struct Panel {
             SendMessageW(resolution,CB_SETITEMDATA,i,size);
             if(size==options.cells)SendMessageW(resolution,CB_SETCURSEL,i,0);
         }
-        solid=control(L"BUTTON",L"Fill interior",653,112,0,BS_AUTOCHECKBOX);
-        up=control(L"BUTTON",L"Z up",774,69,0,BS_AUTOCHECKBOX);
+        solid=control(862,4,105,0,L"Fill interior",L"BUTTON",BS_AUTOCHECKBOX);
+        up=control(969,4,63,0,L"Z up",L"BUTTON",BS_AUTOCHECKBOX);
         SendMessageW(solid,BM_SETCHECK,options.fill,0);
         SendMessageW(up,BM_SETCHECK,options.zUp,0);
-        rebuild=control(L"BUTTON",L"Voxelize",848,102,Rebuild);
-    }
-    static std::vector<Side> boundary(const Object &m) {
-        std::vector<Side> result;
-        m.each([&](Key p,unsigned color) {
-            for(int axis=0;axis<3;++axis)for(int sign:{-1,1}) {
-                Key q=p;q[axis]+=sign;
-                if(!m.at(q)) {
-                    if(result.size()>=1500000)throw std::runtime_error("Too many faces for preview. Reduce the resolution");
-                    result.push_back({p,axis,sign,color});
-                }
-            }
-        });
-        return result;
+        rebuild=control(1034,4,91,Rebuild,L"Voxelize");
+        int x=8;
+        for(auto [id,s]:std::initializer_list<std::pair<int,const wchar_t *>>{
+            {Add,L"Add"},{Paint,L"Paint"},{Erase,L"Erase"},{Sample,L"Pick"}}) {
+            control(x,36,63,id,s,L"BUTTON",BS_CHECKBOX|BS_PUSHLIKE);x+=66;
+        }
+        label(285,36,52,L"Rotate");
+        control(340,36,45,TurnX,L"X +");
+        control(388,36,45,TurnY,L"Y +");
+        control(436,36,45,TurnZ,L"Z +");
+        control(484,36,55,Reset,L"Reset");
+        label(554,36,48,L"Brush");
+        profile=combo(603,36,126,Profile,{L"Box",L"Cylinder Y",L"Hollow ring Y",L"Ellipsoid"});
+        detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
+        vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
+        label(8,69,102,L"Size   X / Y / Z");
+        label(305,69,131,L"Lower corner XYZ");
+        label(630,69,82,L"Snap cells");
+        for(int i=0;i<7;++i)
+            fields[i]=control(i<3?111+i*60:i<6?437+(i-3)*60:712,69,56,100+i,
+                i>=3 && i<6?L"0":L"1",L"EDIT",ES_CENTER|ES_AUTOHSCROLL|WS_BORDER);
+        control(785,69,91,Preview,L"Preview");
+        control(880,69,103,Stamp,L"Apply XYZ");
+        label(1000,69,130,L"Units in cells");
     }
     void invalidate() {
-        ids.clear();
         EnableWindow(undo,!history.empty());
+        EnableWindow(redo,!future.empty());
         EnableWindow(saveAs,model.cells!=0);
+        EnableWindow(detail,model.cells==0 && history.empty() && future.empty());
         EnableWindow(rebuild,!source.empty() && extension(source)!=".mvx");
+        SendMessageW(vary,BM_SETCHECK,model.variation,0);
+        SendMessageW(detail,CB_SETCURSEL,model.scale==256,0);
+        for(int i=Add;i<=Sample;++i)SendDlgItemMessageW(window,i,BM_SETCHECK,i==mode,0);
         InvalidateRect(window,nullptr,FALSE);
     }
     void fit() {
-        Key lo{256,256,256},hi{-256,-256,-256};
-        for(auto &s:sides)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],s.p[i]);hi[i]=std::max(hi[i],s.p[i]);}
-        center={(hi[0]+lo[0]+1)*.5,(hi[1]+lo[1]+1)*.5,(hi[2]+lo[2]+1)*.5};
-        span=std::max({4,hi[0]-lo[0]+1,hi[1]-lo[1]+1,hi[2]-lo[2]+1});
-        zoom=1;
+        if(model.cells) {
+            Key lo{256,256,256},hi{-256,-256,-256};
+            for(auto &s:sides)for(int i=0;i<3;++i){lo[i]=std::min(lo[i],s.cell[i]);hi[i]=std::max(hi[i],s.cell[i]);}
+            center={(hi[0]+lo[0]+1)*.5,(hi[1]+lo[1]+1)*.5,(hi[2]+lo[2]+1)*.5};
+            span=std::max({2,hi[0]-lo[0]+1,hi[1]-lo[1]+1,hi[2]-lo[2]+1});
+        } else {center={.5,.5,.5};span=14;}
+        zoom=1;hover.reset();preview=false;
         invalidate();
     }
     void replace(Object m,Path file) {
         if(m.cells && m.inspection().cells[0]!=m.cells)throw std::runtime_error("Invalid MVX cell count");
         auto faces=boundary(m);
-        model=std::move(m);
-        sides=std::move(faces);
-        source=std::move(file);
-        history.clear();dirty=false;
+        model=std::move(m);sides=std::move(faces);source=std::move(file);
+        history.clear();future.clear();dirty=false;
+        if(brush>=model.palette.size())brush=1;
+        selected.reset();mode=Add;shape=orientation=0;
+        setting=true;
+        for(int i=0;i<7;++i)SetWindowTextW(fields[i],i>=3&&i<6?L"0":L"1");
+        SendMessageW(profile,CB_SETCURSEL,0,0);
+        setting=false;
         SetWindowTextW(window,L"Make Voxel Object");
+        message=source.filename().wstring();
         fit();
     }
     bool discard() const {
@@ -107,20 +151,114 @@ struct Panel {
         if(output?GetSaveFileNameW(&file):GetOpenFileNameW(&file))return buffer;
         return {};
     }
+    int value(int field) const {
+        wchar_t buf[18]{};GetWindowTextW(fields[field],buf,18);
+        wchar_t *end{};
+        long v=std::wcstol(buf,&end,10);
+        if(!buf[0] || *end || v<(field>=3 && field<6?-256:1) || v>256)
+            throw std::runtime_error("Enter cell coordinates -256 to 255 and dimensions 1 to 256.");
+        return int(v);
+    }
+    Key xyz(int field) const {return {value(field),value(field+1),value(field+2)};}
+    void showPoint(Key p) {
+        setting=true;
+        for(int i=0;i<3;++i)SetWindowTextW(fields[3+i],std::to_wstring(p[i]).c_str());
+        setting=false;
+    }
+    Change stamp(Key origin,int action) const {
+        auto size=xyz(0);
+        if(size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
+        Change result;
+        auto style=SendMessageW(profile,CB_GETCURSEL,0,0);
+        auto sq=[](double d){return d*d;};
+        for(int z=0;z<size[2];++z)for(int y=0;y<size[1];++y)for(int x=0;x<size[0];++x) {
+            if(style) {
+                double u=x+.5-.5*size[0],v=z+.5-.5*size[2];
+                if(sq(2*u/size[0])+sq(2*v/size[2])+(style==3?sq((2*y+1.)/size[1]-1.):0.)>1.)continue;
+                if(style==2 && size[0]>2 && size[2]>2 &&
+                   sq(2*u/(size[0]-2))+sq(2*v/(size[2]-2))<=1.)continue;
+            }
+            Key p{origin[0]+x,origin[1]+y,origin[2]+z};
+            for(int c:p)if(c<-256 || c>255)throw std::runtime_error("Outside the editable region.");
+            unsigned old=model.at(p),word=old;
+            if(action==Add && !old)word=brush|(shape<<12)|(orientation<<20);
+            if(action==Paint && old)word=(old&~4095u)|brush;
+            if(action==Erase)word=0;
+            if(old!=word)result.push_back({p,old,word});
+        }
+        return result;
+    }
+    void apply(const Change &delta,bool reverse) {
+        Object candidate=model;
+        for(auto &e:delta)candidate.put(e.p,reverse?e.before:e.after);
+        auto skin=boundary(candidate);
+        bool first=!model.cells;
+        model=std::move(candidate);sides=std::move(skin);
+        if(first && model.cells)fit();
+        selected.reset();preview=false;hover.reset();dirty=true;
+        SetWindowTextW(window,L"Make Voxel Object    *");
+        message=std::to_wstring(delta.size())+L" cells changed";
+        invalidate();
+    }
+    void commit(Key p,int action) {
+        if(action==Sample) {
+            auto word=model.at(p);
+            if(!word){message=L"Pick an occupied cell";invalidate();return;}
+            selected=p;brush=word&4095;shape=(word>>12)&255;orientation=word>>20;
+            mode=Add;showPoint(p);message=L"Sampled shape and material";
+            hover.reset();preview=false;invalidate();return;
+        }
+        auto change=stamp(p,action);
+        if(change.empty()){message=L"No change at these coordinates";invalidate();return;}
+        history.reserve(history.size()+1);
+        apply(change,false);
+        if(history.size()>=64)history.erase(history.begin());
+        history.push_back(std::move(change));future.clear();invalidate();
+    }
     void command(int id) {
+        message.clear();hover.reset();
         if(id==Home){fit();return;}
-        if(id==Undo && !history.empty()) {
-            auto e=history.back();
-            change(e.p,e.before,false);
-            history.pop_back();invalidate();
+        if(id>=Add && id<=Sample)mode=id;
+        if(id>=TurnX && id<=TurnZ)orientation=art::turn(orientation,id-TurnX);
+        if(id==Reset)orientation=0;
+        if(id==Front || id==Side || id==Top || id==Three) {
+            yaw=id==Side?1.57079632679:id==Three?.54:0;
+            tilt=id==Top?1.57079632679:id==Three?.32:0;
+            preview=false;
+        }
+        if(id==Pitch && !model.cells)model.scale=SendMessageW(detail,CB_GETCURSEL,0,0)?256:128;
+        if(id==Variation) {
+            auto temp=model;temp.variation=!model.variation;
+            sides=boundary(temp);model.variation=temp.variation;dirty=true;
+        }
+        if(id==Preview){
+            auto p=xyz(3),size=xyz(0);
+            auto hi=p;
+            for(int i=0;i<3;++i)hi[i]+=size[i];
+            for(auto &s:sides)for(int i=0;i<3;++i) {
+                p[i]=std::min(p[i],s.cell[i]);hi[i]=std::max(hi[i],s.cell[i]+1);
+            }
+            center={(p[0]+hi[0])*.5,(p[1]+hi[1])*.5,(p[2]+hi[2])*.5};
+            span=std::max({2,hi[0]-p[0],hi[1]-p[1],hi[2]-p[2]});
+            zoom=1;
+            preview=true;
+        }
+        if(id==Stamp){commit(xyz(3),mode);return;}
+        if(id==Undo || id==Redo) {
+            auto &from=id==Undo?history:future;
+            auto &to=id==Undo?future:history;
+            if(!from.empty()) {
+                to.reserve(to.size()+1);apply(from.back(),id==Undo);
+                to.push_back(std::move(from.back()));from.pop_back();
+            }
         } else if(id==Save && model.cells) {
             auto path=choose(true);
             if(path.empty())return;
-            save(model,path,true);dirty=false;invalidate();
+            save(model,path,true);dirty=false;
             SetWindowTextW(window,(L"Make Voxel Object   |   Saved "+path.filename().wstring()).c_str());
+            message=L"Saved "+path.filename().wstring();
         } else if(id==Create && discard()) {
-            Object m;m.put({0,0,0},brush);
-            replace(std::move(m),{});
+            Object m;m.scale=model.scale;replace(std::move(m),{});
         } else if(id==Import || id==Rebuild) {
             auto path=id==Import?choose(false):source;
             if(path.empty() || !discard())return;
@@ -129,129 +267,133 @@ struct Panel {
             cfg.cells=unsigned(SendMessageW(resolution,CB_GETITEMDATA,row,0));
             cfg.fill=SendMessageW(solid,BM_GETCHECK,0,0)==BST_CHECKED;
             cfg.zUp=SendMessageW(up,BM_GETCHECK,0,0)==BST_CHECKED;
-            cfg.material=brush;
+            cfg.material=brush;cfg.scale=model.scale;
             auto cursor=SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32514)));
             try {replace(load(path,cfg),path);}
             catch(...) {SetCursor(cursor);throw;}
             SetCursor(cursor);
             options=cfg;
         }
+        invalidate();
     }
-    void change(Key p,unsigned color,bool record=true) {
-        unsigned before=model.at(p);
-        if(color==before || (!color && model.cells==1))return;
-        model.put(p,color);
-        try {
-            auto updated=boundary(model);
-            if(record)history.push_back({p,before});
-            sides=std::move(updated);
-        } catch(...) {model.put(p,before);throw;}
-        SetWindowTextW(window,L"Make Voxel Object");
-        dirty=true;invalidate();
+    int tileH() const {return (height-34)/5;}
+    int swatchW() const {return (width+left-16)/12;}
+    int action(WPARAM keys) const {return (keys&MK_CONTROL)?Erase:(keys&MK_SHIFT)?Paint:mode;}
+    std::optional<Key> point(int x,int y,int op) const {
+        x-=left;y-=top;
+        if(x<0 || y<0 || x>=view.w || y>=view.h)return {};
+        if(!model.cells)return Key{0,0,0};
+        auto id=view.id[y*view.w+x];
+        if(!id || id>sides.size())return {};
+        auto &s=sides[id-1];
+        auto p=s.cell;
+        if(op!=Add)return p;
+        auto n=s.face->normal;
+        int axis=0;
+        for(int i=1;i<3;++i)if(std::abs(n[i])>std::abs(n[axis]))axis=i;
+        int snap=value(6);
+        for(int i=0;i<3;++i) {
+            int dim=value(i);
+            int raw=s.cell[i]+(axis==i?(n[i]>0?1:-dim):-(dim-1)/2);
+            p[i]=int(std::round(double(raw)/snap))*snap;
+        }
+        return p;
     }
     void pick(int x,int y,WPARAM flags) {
-        if(y>=top+height+10 && y<top+height+43 && x>=18 && x<18+16*33) {
-            brush=1+(x-18)/33;invalidate();return;
+        if(y>=top+height && y<top+height+76 && x>=8 && x<8+12*swatchW()) {
+            unsigned i=1+(x-8)/swatchW()+12*((y-top-height)/38);
+            if(i<model.palette.size())brush=i;
+        } else if(y>=top+34 && y<top+34+tileH()*5 && x<left) {
+            shape=3*((y-top-34)/tileH())+x/(left/3);
+            mode=Add;
+        } else if(auto p=point(x,y,action(flags))) {
+            showPoint(*p);commit(*p,action(flags));return;
         }
-        y-=top;
-        if(x<0 || y<0 || x>=width || y>=height || ids.empty())return;
-        auto id=ids[y*width+x];
-        if(!id)return;
-        auto face=sides[id-1];
-        if(flags&MK_CONTROL)change(face.p,0);
-        else if(flags&MK_SHIFT)change(face.p,brush);
-        else {face.p[face.axis]+=face.sign;change(face.p,brush);}
+        message.clear();invalidate();
     }
-    // Sort exposed unit faces along an orthographic ray. Every picked
-    // pixel stores the same face index that produced its visible colour.
     void draw(HDC dc) {
-        RECT rc{};
-        GetClientRect(window,&rc);
-        width=rc.right;height=rc.bottom-top-bottom;
-        if(width<1 || height<1 || double(width)*height>24000000)return;
-        pixels.resize(width*height);ids.assign(width*height,0);
-        for(int y=0;y<height;++y) {
-            unsigned grey=unsigned(20+15.*y/height);
-            std::fill_n(pixels.begin()+width*y,width,(grey<<16)|((grey+7)<<8)|(grey+13));
-        }
-        double scale=.77*zoom*std::min(width,height)/span;
-        Vec toward{std::sin(yaw)*std::cos(tilt),std::sin(tilt),std::cos(yaw)*std::cos(tilt)};
-        Vec right{std::cos(yaw),0,-std::sin(yaw)},vertical=cross(toward,right);
-        auto project=[&](Vec pos) {
-            auto d=pos-center;
-            return std::array{width*.5+scale*dot(d,right),height*.5-scale*dot(d,vertical)};
+        RECT rc{};GetClientRect(window,&rc);
+        width=rc.right-left;height=rc.bottom-top-bottom;
+        if(width<1 || height<50 || double(width)*height>24000000)return;
+        auto mem=CreateCompatibleDC(dc);auto image=CreateCompatibleBitmap(dc,rc.right,rc.bottom);
+        auto old=SelectObject(mem,image);
+        SelectObject(mem,font);SetBkMode(mem,TRANSPARENT);
+        auto block=[&](int x,int y,int w,int h,unsigned c) {
+            RECT r{x,y,x+w,y+h};
+            SetDCBrushColor(mem,RGB(c>>16,c>>8,c));
+            FillRect(mem,&r,HBRUSH(GetStockObject(DC_BRUSH)));
         };
-        std::vector<std::pair<double,unsigned>> order;
+        auto text=[&](int x,int y,std::wstring s,unsigned colour=0xe6eef0,int w=0) {
+            SetTextColor(mem,RGB(colour>>16,colour>>8,colour));
+            if(!w)TextOutW(mem,x,y,s.c_str(),int(s.size()));
+            else {RECT r{x,y,x+w,y+20};DrawTextW(mem,s.c_str(),-1,&r,DT_CENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);}
+        };
+        block(0,top,rc.right,rc.bottom-top,0x192631);
+        text(12,top+8,L"SHAPES",0x87dfd0);
+        text(128,top+8,L"Orientation   "+std::to_wstring(orientation)+L" / 23");
+        Canvas icon;
+        for(unsigned i=0;i<15;++i) {
+            int x=i%3*(left/3),y=top+34+i/3*tileH();
+            unsigned bg=i==shape?0x236860:0x293b49;
+            block(x+2,y+2,left/3-4,tileH()-4,bg);
+            int side=std::min(61,tileH()-26);
+            icon.start(side,side,.68,.52,side*.57,{.5,.5,.5},bg);
+            for(auto &face:hull(1|(i<<12)|(orientation<<20)))icon.render({{},&face,i==shape?0xffda8dU:0xd2e4eeU},1);
+            icon.display(mem,x+(left/3-side)/2,y+2+(tileH()-25-side)/2);
+            text(x+1,y+tileH()-23,wide(art::shapeNames[i]),0xf1f6f8,left/3-2);
+        }
+        view.start(width,height,yaw,tilt,.72*zoom*std::min(width,height)/span,center,0x101b26);
+        for(int y=0;y<height;++y)
+            std::fill_n(view.rgb.begin()+width*y,width,0x101b26+(y*17/height)*0x10101);
         for(unsigned i=0;i<sides.size();++i) {
-            auto &s=sides[i];
-            if(s.sign*toward[s.axis]>1e-10)order.emplace_back(
-                dot({s.p[0]+.5,s.p[1]+.5,s.p[2]+.5},toward),i);
+            auto s=sides[i];if(selected==s.cell)s.colour=0xffc953;
+            view.render(s,i+1);
         }
-        std::sort(order.begin(),order.end());
-        for(auto &[depth,id]:order) {
-            auto &s=sides[id];
-            int u=(s.axis+1)%3,v=(s.axis+2)%3;
-            std::array<std::array<double,2>,4> points;
-            double ymin=height,ymax=0;
-            for(int j=0;j<4;++j) {
-                Key q=s.p;q[s.axis]+=s.sign>0;q[u]+=j==1 || j==2;q[v]+=j>=2;
-                points[j]=project({double(q[0]),double(q[1]),double(q[2])});
-                ymin=std::min(ymin,points[j][1]);ymax=std::max(ymax,points[j][1]);
-            }
-            double shade=s.axis==1?(s.sign>0?1.48:.59):s.axis==0?(s.sign>0?.82:1.08):1.16;
-            unsigned rgb=0;
-            for(int j:{0,8,16})rgb|=std::min(255u,unsigned(((colors[s.color]>>j)&255)*shade))<<j;
-            for(int y=std::max(0,int(std::ceil(ymin-.5)));y<std::min(height,int(std::ceil(ymax-.5)));++y) {
-                double left=width,rightEdge=0;
-                for(int j=0;j<4;++j) {
-                    auto [x0,y0]=points[j];
-                    auto [x1,y1]=points[(j+1)%4];
-                    if((y0<=y+.5)==(y1<=y+.5))continue;
-                    double x=x0+(x1-x0)*(y+.5-y0)/(y1-y0);
-                    left=std::min(left,x);rightEdge=std::max(rightEdge,x);
+        auto label=message;
+        std::wstring dims;
+        try {
+            auto size=xyz(0);
+            wchar_t mm[120];
+            double pitch=1000./model.scale;
+            std::swprintf(mm,120,L"%.2f x %.2f x %.2f mm brush",size[0]*pitch,size[1]*pitch,size[2]*pitch);
+            dims=mm;
+            if((hover || preview) && mode!=Sample) {
+                auto p=hover?*hover:xyz(3);
+                auto edits=stamp(p,hover?hoverOp:mode);
+                label=edits.empty()?L"No eligible cells":L"Preview  "+std::to_wstring(edits.size())+L" cells";
+                label+=L"   at "+std::to_wstring(p[0])+L", "+std::to_wstring(p[1])+L", "+std::to_wstring(p[2]);
+                Object ghost;ghost.variation=false;ghost.palette=model.palette;
+                for(auto &e:edits)ghost.put(e.p,e.after?e.after:e.before);
+                for(auto &s:boundary(ghost)) {
+                    s.colour=edits[0].after?0x6fffe1:0xff5345;
+                    view.render(s,0,true);
                 }
-                int start=std::max(0,int(std::ceil(left-.5))),end=std::min(width,int(std::ceil(rightEdge-.5)));
-                for(int x=start;x<end;++x) {pixels[y*width+x]=rgb;ids[y*width+x]=id+1;}
             }
+        } catch(const std::exception &e){label=wide(e.what());}
+        view.display(mem,left,top);
+        if(!model.cells && !preview && !hover) {
+            text(left,top+height/2-25,L"Choose a shape and material. Click here to start at the origin.",0xe7f7fc,width);
+            text(left,top+height/2+2,L"Or set the brush size and lower corner, then choose Apply XYZ.",0x86daca,width);
         }
-        BITMAPINFO info{};
-        info.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB,0,0,0,0,0};
-        SetDIBitsToDevice(dc,0,top,width,height,0,0,0,height,pixels.data(),&info,DIB_RGB_COLORS);
-        RECT footer{0,top+height,width,rc.bottom};
-        FillRect(dc,&footer,GetSysColorBrush(COLOR_BTNFACE));
-        SelectObject(dc,font);
-        SetBkMode(dc,TRANSPARENT);
-        auto text=[&](int x,int y,std::wstring s){TextOutW(dc,x,y,s.c_str(),int(s.size()));};
-        SetTextColor(dc,RGB(221,230,235));
-        if(!model.cells) {
-            SetTextAlign(dc,TA_CENTER);
-            text(width/2,top+height/2-32,L"Import a 3D mesh or start a new voxel object");
-            text(width/2,top+height/2,L"OBJ opens directly. FBX, BLEND, GLB, GLTF, STL and PLY use local Blender.");
-            text(width/2,top+height/2+32,L"Choose the longest side in cells and click Import / Open.");
-            SetTextAlign(dc,TA_LEFT);
-        } else {
-            text(18,top+13,(dirty?L"* ":L"")+source.filename().wstring()+L"     "+
-                 std::to_wstring(model.cells)+L" cells     "+std::to_wstring(model.chunks.size())+
-                 L" chunks     128 cells / m");
-        }
+        text(left+14,top+12,L"1/"+std::to_wstring(model.scale)+L" m per cell    /    "+std::to_wstring(model.cells)+L" occupied    /    "+dims);
+        text(left+14,top+height-28,label,0x93efdb);
         int base=top+height;
-        SetTextColor(dc,RGB(26,36,42));
-        for(unsigned i=1;i<=16;++i) {
-            int x=18+int(i-1)*33;
-            RECT area{x,base+13,x+29,base+42};
-            unsigned c=colors[i];
-            auto b=CreateSolidBrush(RGB(c>>16,c>>8,c));
-            FillRect(dc,&area,b);DeleteObject(b);
-            if(i==brush) {
-                InflateRect(&area,2,2);
-                FrameRect(dc,&area,GetSysColorBrush(COLOR_HIGHLIGHT));
-            }
+        for(unsigned i=1;i<model.palette.size();++i) {
+            int x=8+((i-1)%12)*swatchW(),y=base+(i-1)/12*38;
+            block(x,y+3,swatchW()-3,34,i==brush?0x287c72:0x293b49);
+            block(x+4,y+7,23,26,model.palette[i]);
+            auto name=wide(model.labels[i]);
+            if(name==L"Ivory ceramic")name=L"Ivory";
+            if(name==L"Blue ceramic")name=L"Glaze";
+            if(name.starts_with(L"Iron raised "))name=name.substr(5);
+            text(x+29,y+11,name,0xe6eef0,swatchW()-33);
         }
-        std::string label=names[brush];
-        text(560,base+17,L"Brush    "+std::wstring(label.begin(),label.end()));
-        text(18,base+51,L"Click to add     Shift + click to paint     Ctrl + click to erase     Right drag to orbit     Wheel to zoom     Ctrl + Z to undo");
-        text(18,base+73,L"Voxelize rebuilds the source mesh with the selected size, fill, axis and brush. Fill closes sealed cavities.");
+        text(12,base+79,wide(art::shapeNames[shape])+L"    /    "+wide(model.labels[brush])+L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases.",0xa2ecdb);
+        text(12,base+100,L"Right drag orbits     Middle drag pans     Wheel zooms     F fits     Q / E rotate Y     Ctrl+Z / Y undo / redo     Snap affects face clicks only");
+        BitBlt(dc,0,top,rc.right,rc.bottom-top,mem,0,top,SRCCOPY);
+        SelectObject(mem,old);DeleteObject(image);DeleteDC(mem);
     }
+    int hoverOp=Add;
 };
 
 LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
@@ -264,10 +406,16 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
     if(p)try {
         int x=GET_X_LPARAM(l),y=GET_Y_LPARAM(l);
         switch(message) {
-        case WM_GETMINMAXINFO:reinterpret_cast<MINMAXINFO *>(l)->ptMinTrackSize={990,530};return 0;
+        case WM_GETMINMAXINFO:reinterpret_cast<MINMAXINFO *>(l)->ptMinTrackSize={1150,675};return 0;
         case WM_CREATE:p->controls();return 0;
         case WM_COMMAND:
-            if(LOWORD(w)){p->command(LOWORD(w));SetFocus(window);}
+            if(LOWORD(w)>=100) {
+                if(HIWORD(w)==EN_CHANGE && !p->setting) {
+                    p->hover.reset();p->preview=true;p->invalidate();
+                }
+            } else if(LOWORD(w) && (HIWORD(w)==BN_CLICKED || HIWORD(w)==CBN_SELCHANGE)) {
+                p->command(LOWORD(w));SetFocus(window);
+            }
             return 0;
         case WM_PRINTCLIENT:p->draw(HDC(w));return 0;
         case WM_PAINT: {
@@ -276,20 +424,43 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
             try {p->draw(dc);}catch(...) {EndPaint(window,&paint);throw;}
             EndPaint(window,&paint);return 0;
         }
-        case WM_LBUTTONDOWN:p->pick(x,y,w);return 0;
-        case WM_RBUTTONDOWN:p->orbit=true;p->lastX=x;p->lastY=y;SetCapture(window);return 0;
-        case WM_RBUTTONUP:p->orbit=false;ReleaseCapture();return 0;
-        case WM_CAPTURECHANGED:p->orbit=false;return 0;
+        case WM_LBUTTONDOWN:SetFocus(window);p->pick(x,y,w);return 0;
+        case WM_MBUTTONDOWN:case WM_RBUTTONDOWN:
+            if(x<Panel::left || y<Panel::top || y>=Panel::top+p->height)return 0;
+            SetFocus(window);p->hover.reset();p->preview=false;
+            p->drag=message==WM_RBUTTONDOWN?1:2;p->lastX=x;p->lastY=y;SetCapture(window);return 0;
+        case WM_MBUTTONUP:case WM_RBUTTONUP:p->drag=0;ReleaseCapture();return 0;
+        case WM_CAPTURECHANGED:p->drag=0;return 0;
         case WM_MOUSEMOVE:
-            if(p->orbit) {
-                p->yaw+=(x-p->lastX)*.01;
-                p->tilt=std::clamp(p->tilt+(y-p->lastY)*.01,-1.56,1.56);
+            if(p->drag) {
+                int dx=x-p->lastX,dy=y-p->lastY;
+                if(p->drag==1) {
+                    p->yaw-=dx*.01;
+                    p->tilt=std::clamp(p->tilt+dy*.01,-1.57079632679,1.57079632679);
+                } else if(p->view.scale>0) {
+                    p->center=p->center+(p->view.up*dy-p->view.right*dx)*(1./p->view.scale);
+                }
                 p->lastX=x;p->lastY=y;p->invalidate();
+            } else {
+                auto op=p->action(w);
+                std::optional<Key> loc;
+                try {loc=p->point(x,y,op);}catch(const std::exception &){}
+                if(loc!=p->hover || op!=p->hoverOp) {
+                    p->hover=loc;p->hoverOp=op;InvalidateRect(window,nullptr,FALSE);
+                }
             }
             return 0;
-        case WM_MOUSEWHEEL:p->zoom=std::clamp(p->zoom*(GET_WHEEL_DELTA_WPARAM(w)>0?1.18:1/1.18),.2,20.);
-            p->invalidate();return 0;
+        case WM_MOUSEWHEEL:{
+            POINT pt{x,y};ScreenToClient(window,&pt);
+            if(pt.x<Panel::left || pt.y<Panel::top || pt.y>=Panel::top+p->height)return 0;
+            p->zoom=std::clamp(p->zoom*(GET_WHEEL_DELTA_WPARAM(w)>0?1.18:1/1.18),.1,240.);
+            p->hover.reset();p->invalidate();return 0;
+        }
         case WM_KEYDOWN:
+            if(w==VK_ESCAPE){p->preview=false;p->hover.reset();p->invalidate();return 0;}
+            if(w=='F')p->command(Panel::Home);
+            if(w=='E' || w=='Q')for(int i=0;i<(w=='Q'?3:1);++i)p->command(Panel::TurnY);
+            if(w=='Y' && GetKeyState(VK_CONTROL)<0)p->command(Panel::Redo);
             if(GetKeyState(VK_CONTROL)<0) {
                 if(w=='Z')p->command(Panel::Undo);
                 if(w=='O')p->command(Panel::Import);
@@ -308,7 +479,7 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
 int editor(Object model,Path source,Options cfg) {
     SetProcessDPIAware();
     Panel p;
-    p.options=cfg;p.brush=cfg.material;
+    p.options=cfg;p.brush=source.empty()?17:cfg.material;
     WNDCLASSW wc{};
     wc.style=CS_HREDRAW|CS_VREDRAW;
     wc.lpfnWndProc=panelProc;
@@ -318,11 +489,28 @@ int editor(Object model,Path source,Options cfg) {
     wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
     if(!RegisterClassW(&wc))throw std::runtime_error("Cannot register authoring window");
     auto hwnd=CreateWindowExW(0,wc.lpszClassName,L"Make Voxel Object",WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,
-        CW_USEDEFAULT,CW_USEDEFAULT,1080,800,nullptr,nullptr,wc.hInstance,&p);
+        CW_USEDEFAULT,CW_USEDEFAULT,1320,906,nullptr,nullptr,wc.hInstance,&p);
     if(!hwnd)throw std::runtime_error("Cannot create authoring window");
     p.replace(std::move(model),std::move(source));
     ShowWindow(hwnd,SW_SHOW);
     MSG msg{};
-    while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
+    while(GetMessageW(&msg,nullptr,0,0)>0){
+        if(msg.message==WM_KEYDOWN && IsChild(hwnd,msg.hwnd)) {
+            if(msg.wParam==VK_RETURN || msg.wParam==VK_ESCAPE) {
+                SetFocus(hwnd);
+                if(msg.wParam==VK_RETURN)SendMessageW(hwnd,WM_COMMAND,Panel::Preview,0);
+                else {p.preview=false;p.hover.reset();p.invalidate();}
+                continue;
+            }
+            if(msg.wParam==VK_TAB) {
+                SetFocus(GetNextDlgTabItem(hwnd,msg.hwnd,GetKeyState(VK_SHIFT)<0));
+                continue;
+            }
+            if(GetKeyState(VK_CONTROL)<0 && (msg.wParam=='S'||msg.wParam=='O')) {
+                SendMessageW(hwnd,WM_KEYDOWN,msg.wParam,0);continue;
+            }
+        }
+        TranslateMessage(&msg);DispatchMessageW(&msg);
+    }
     return 0;
 }

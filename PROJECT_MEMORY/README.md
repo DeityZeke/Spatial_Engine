@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · C3h-II
+
+**0.1.4:0** on `c3/consolidation` from `71f7f5d`. [Report](../docs/Consolidation_Report.md#c3h-ii) · [verification and GUI records](../benchmarks/results/c3h-II/README.md) · [how to author](../docs/Make_Voxel_Object.md) · [place and version objects](../game/gameplay/Authored_scene.md).
+
+The owner wants intuitive horizontal grab orbit, shape tiles to the left, swatches below, dimensions and orientation visible, and restrained coherent variation. Keep testing real visible controls with fresh content. A script may operate those controls. Asset-file generation cannot establish GUI usability. Reopen and inspect multiple angles and then play through the production renderer. Preserve source assets and complete usable geometry independently of future blueprint history.
+
+Press **0**, then **O** repeatedly in Riverlands, then **0** to return. Shipped cells are from the graphical stool, mug, flower and stove-copy runs. Use [place_object](../tools/place_object.cpp) for placement. The static bay uses native geometry, volume, collision and targeting with no transferable stock. New SRV1 v5 pins the plan and exact bytes. Wire 8 requires matching local content. Archive the old plan and definitions before revising content used by existing saves. The default three mills demonstrate overlapping visibility. Studio accepts up to eight checked sites.
+
+All 246 Release and seven selected Debug tests passed. **42 / 232** historical IDs have some ordinary evidence. Next pursue independent detachment and recovery under GEO-08, preserve source receipts, and measure GPU and terrain load costs. Keep the existing forest until a botanical prototype has evidence. No automatic merge or promotion.
+
 ## 2027-01-01 · C3h hydraulic installations and authoring
 
 **0.1.3:0** on **c3/consolidation**. [Current report](../docs/Consolidation_Report.md) · [play and controls](../docs/Shared_Riverlands.md#watermills) · [benchmarks](../benchmarks/results/c3h/README.md). New default worlds start with two authored mills. **F1 / F2** visit them, X controls the gate, C the brake, L the independent load and V the rack clutch. After transit clears, T collects 250 mL, **9 G** delivers it. P then F11 steps the paused world by one second. WRK2 permits a waiting beam and preserves all retired source claims. SRV1 v4 carries the live installation records. Old worlds retain their earlier inventories. Peers need wire 7.

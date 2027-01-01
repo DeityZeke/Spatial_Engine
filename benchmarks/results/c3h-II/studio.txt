@@ -1,0 +1,38 @@
+studio UI --studio
+studio UI Generation 1
+studio UI Generation 2
+studio UI Mill id=401 revision=0 visible=1 index=0 count=3 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 3
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-496 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 4
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=0 x=-496 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 5
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-496 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 6
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-495 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-495 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 7
+studio UI Generation 8
+studio UI Generation 9
+studio UI Generation 10
+studio UI Generation 11
+studio UI Mill id=404 revision=0 visible=1 index=3 count=4 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-495 z=-314 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Result Gate OK
+studio UI Mill id=404 revision=1 visible=1 index=3 count=4 editing=0 studio=1 paused=0 gate=1 brake=0 load=1 clutch=0 ticks=86 radius=750 yaw=90 x=-495 z=-314 sourceG=1436216 raceG=71370 basinG=292413 exportG=0 angle=3326 speed=5181 work=29934 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Generation 12
+studio UI Generation 13
+studio UI Generation 14
+studio UI Generation 15
+studio UI Generation 16
+studio UI Mill id=401 revision=0 visible=1 index=0 count=1 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+studio UI Captured
+studio UI Paused
+Studio editing and playback passed

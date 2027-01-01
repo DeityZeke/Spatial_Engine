@@ -1,18 +1,35 @@
 # Make Voxel Object
 
-[MakeVoxelObject.cmd](../MakeVoxelObject.cmd) opens the Windows asset editor. Pick **Import / Open** to bring in an existing mesh. **New** starts with one editable cell. The saved file is an MVX1 object with real occupied cells, using the [cast-iron stove palette](../examples/VOXEL_ART_DIRECTION.md). The editor works outside a live game session.
+[Launch MakeVoxelObject.cmd](../MakeVoxelObject.cmd) to build an object from cells or voxelize a mesh. [Inspect the finished examples](../game/gameplay/Authored_scene.md) in Riverlands with **0** then **O**.
 
-![An imported wheel with a pierced hub, open spokes and brass trim](../benchmarks/results/c3h/voxel/pulley.png)
+![Wooden stool with a round seat and brass pins](../benchmarks/results/c3h-II/maker/varied.png)
+
+## Start with a brush
+
+1. Choose **New**. Pick **1/128 m** for furniture or **1/256 m** for finer objects such as the mug. Choose before adding the first cell. Opened assets retain their own pitch.
+2. Choose a shape on the left and a material along the bottom. Try **Cube** and **Oak**. Use **Size X / Y / Z** of **12, 2, 12** and a lower corner of **0, 0, 0**. Select **Preview**, then **Apply XYZ**. This makes a 93.75 × 15.625 × 93.75 mm block at 128 cells per metre.
+3. Set the size to **2, 8, 2** and the lower corner to **0, 2, 0**. Use **Preview** to frame the new post with the block. **Apply XYZ** adds it. Change X to **10** and apply again for a second post. Use **Fit** or **F** to centre the whole object.
+4. Alternatively click a visible face. The brush starts just outside that surface along its dominant normal axis. It centres across the face with a positive bias for even widths. **Snap cells** rounds the lower corner on each axis to a multiple of the selected increment. Typed coordinates bypass snap. **Add** fills only empty cells. A partial shape already owns its cell. Change it with erase and add.
+5. **Paint** or **Shift + click** changes the palette entry and retains the shape. **Erase** or **Ctrl + click** clears occupied cells. **Pick** samples a cell and highlights it, copies shape, orientation, palette and coordinates, then returns to Add. The green preview marks eligible additions or paint. Red indicates erasure. **Esc** hides the coordinate preview. **Ctrl + Z / Y** undo or redo up to 64 brush operations. The variation setting is separate from brush history.
+6. **Right drag** turns the object with the mouse. **Middle drag** pans and the wheel zooms. Use **Front**, **Side**, **Top** or **3D** to reset the angle. The **X +**, **Y +** and **Z +** buttons turn every template in the brush by one positive quarter turn. **Q / E** turn around Y. **Reset** restores orientation 0.
+7. **Save MVX** or **Ctrl + S** opens Save As. **Open / Import** or **Ctrl + O** reopens the asset. Always work on a copy of a reference model. Empty scenes cannot be saved.
+
+## Shapes, size and appearance
+
+The [15 cell templates](../engine/geometry/cell_shapes.hpp) use the existing 24 cube rotations. IDs 0–8 are cube, half slab, wedge, corner ramp, bevel, faceted round edge, faceted round corner, low ramp and corner cut. IDs 9–14 are 1/8, 2/8, 3/8, 5/8, 6/8 and 7/8 slabs. The cuts change occupied volume within a cell. A rotated slab can cover a wall. Rounded edges use planar facets.
+
+Box, vertical cylinder, hollow ring and ellipsoid are brush footprints. They repeat the selected cell template within the chosen XYZ dimensions. Ring walls are about one cell thick. Brush dimensions are bounding dimensions in cells, with a 131,072-cell box limit. A large wedge brush repeats small wedges. The asset stores one uniform pitch per file and permits partial occupancy. There is no native mixed-resolution storage or automatic simulation resolution change.
+
+New assets have 24 palette entries. The original iron, brass and ember tones are joined by oak, walnut, ceramic, stem, leaf, petal and pollen colours. **Material variation** toggles a correlated brightness change calculated from local coordinates. It follows rotated instances. [Compare the uniform and varied surfaces](../benchmarks/results/c3h-II/README.md). Colour and measured palette volume alone confer no mass or fuel supply.
 
 ## Import and refine
 
-1. Choose **Longest side** in cells. The default 96 cells gives a longest dimension of 75 cm. The editor fits the mesh uniformly to the chosen size at 128 cells per metre, centres it horizontally and places its base on Y = 0. Source units and the original pivot are discarded.
+1. Choose **Mesh cells** for the longest side in cells. The default 96 cells gives a longest dimension of 75 cm at 128 cells per metre or 37.5 cm at 256. The editor fits the mesh uniformly to the chosen size at the selected pitch, centres it horizontally and places its base on Y = 0. Source units and the original pivot are discarded.
 2. Choose a colour below the preview. Material names containing brass or gold, iron, soot or ember select existing palette entries. Other surfaces and filled interiors use the current brush. The import reads geometry and material names. Texture maps and animation are outside its scope.
-3. Use **Import / Open**. Wavefront OBJ opens directly. For FBX, BLEND, GLB, GLTF, STL and PLY the editor runs a local Blender process. Save the source scene first. Blender evaluates mesh instances, transforms and modifiers in the active scene at its saved frame. The bridge also requests geometry for curves, surface objects and text where Blender can convert them.
+3. Use **Open / Import**. Wavefront OBJ opens directly. For FBX, BLEND, GLB, GLTF, STL and PLY the editor runs a local Blender process. Save the source scene first. Blender evaluates mesh instances, transforms and modifiers in the active scene at its saved frame. The bridge also requests geometry for curves, surface objects and text where Blender can convert them.
 4. Orbit with **right drag** and zoom with the **wheel**. **Fit** recentres the object. Check holes, openings and thin edges. Select **Z up** to reorient a Z-up OBJ. Blender output already uses Y up.
 5. **Fill interior** fills voids unreachable from outside by six face neighbours. Leave it unchecked for a surface shell, internal rooms or sealed cavities. A small crack or sub-cell opening may disappear at coarse resolution. Increase the resolution to check again. **Voxelize** rebuilds the source with the current options. Confirm before discarding unsaved cell edits.
-6. Click a visible face to **add** an adjacent cell. **Shift + click** paints that cell and **Ctrl + click** removes it. Use **Ctrl + Z** or **Undo** to reverse an edit. At least one cell remains. The status line counts occupied cells and populated chunks.
-7. **Save MVX** or **Ctrl + S** writes an editable object. **Import / Open** or **Ctrl + O** reopens it. The saved content is independent of the source mesh, and no Blender install is needed to reopen it. Retain the source mesh for later re-voxelization.
+6. Save the result as MVX to continue editing independently of Blender. Keep the original mesh if you want to convert it again.
 
 ## Blender setup
 
@@ -35,7 +52,7 @@ $env:SPATIAL_BLENDER = 'C:\Program Files\Blender Foundation\Blender 5.1\blender.
 .\MakeVoxelObject.cmd .\wheel.mvx
 ```
 
-A single source path opens it for editing on Windows. Two paths convert and exit. Add `--view` for an editable preview after saving, `--z-up` to rotate the input or `--solid` for an enclosed fill. `--material` takes a palette index from 1 to 16. `--cells` accepts 4 to 192. `--check` imports and validates through the engine inspection path without writing output. A pre-existing destination requires `--replace`. The CLI refuses a source and output that refer to the same file.
+A single source path opens it for editing on Windows. Two paths convert and exit. Add `--view` for an editable preview after saving, `--z-up` to rotate the input or `--solid` for an enclosed fill. `--material` takes a palette index from 1 to 24. `--cells` accepts 4 to 192. `--check` imports and validates through the engine inspection path without writing output. A pre-existing destination requires `--replace`. The CLI refuses a source and output that refer to the same file.
 
 The launcher prefers `build-unified/voxel_object.exe` together with `voxel_blender.py`. On source checkouts it can [build the tool](../tools/voxel_build.ps1) separately. A configured C++ build can run `cmake --build <build-directory> --target voxel_object voxel_mesh_tests` with the graphical game disabled. Ship the bridge next to the tool. The CLI has a Linux process path that remains untested in this Windows run.
 
@@ -43,7 +60,7 @@ The launcher prefers `build-unified/voxel_object.exe` together with `voxel_blend
 
 The [converter](../tools/voxel_mesh.cpp) triangulates simple planar OBJ polygons, including concave faces and positive or negative references. It tests triangle intersection against each candidate cell. The result contains full cells with discrete palette indices. Curved and inclined source surfaces are approximated at the chosen resolution. The conversion makes no claim to preserve exact mass, microscopic seams, smooth normals or analytical planes. Colour selection does not supply a working combustion or mechanical definition.
 
-The [editor](../tools/voxel_editor.inl) displays exposed faces of the same occupied cells it edits. Its MVX input is deliberately limited to this tool's full MVX1 layout, fixed palette, pivot and cube cells. Other MVX variants and shaped assets are rejected to protect their metadata. The game inspection adapter can consume the resulting chunks. Saving an asset does not place it in Riverlands.
+The [reader](../game/content/authored.cpp) accepts compact full-mode MVX1 with zero pivot, supported 128 or 256 pitch, version 2 shape library, the native rotation order and up to 24 plain named colours. It rejects unsupported metadata, formats or pivots. The [original stove](../examples/Cast_iron_stove.mvx) retains its own palette and pitch. The [placement guide](../game/gameplay/Authored_scene.md) describes how to admit an object into a development copy of the shared world. Saving an MVX alone only creates the reusable definition.
 
 The converter bounds OBJ and MVX input at 192 MiB, source scenes for Blender at 512 MiB, polygon length at 256 corners, vertex count at four million and triangle count at two million. Excessive projected work, invalid indices and degenerate faces cause an error. The interactive preview accepts up to 1.5 million exposed faces. Each edit uses coordinates from −256 through 255 on each axis, at most 8,192 chunks and ten million occupied cells. For a heavy model, isolate the desired object in Blender, triangulate it, simplify duplicate surfaces and try a lower resolution.
 

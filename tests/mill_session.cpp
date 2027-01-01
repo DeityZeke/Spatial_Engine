@@ -93,12 +93,45 @@ void run(Options config,const char *plan) {
     go(Action::step); // a real paused step, preserving packets
     auto flight=a.frame().mill;
     check(flight.transitKg>0 && flight.upstreamKg<initial.upstreamKg);
+    if(!plan) {
+        // Traverse the shared region while paused. The nearest display
+        // changes at the bisector. Both installations must stay published.
+        check(defs.size()==3 && a.frame().otherMills.size()==1);
+        auto third=a.frame().otherMills.front();
+        check(third.definition==defs[2] && third.ticks==0 && !third.gate);
+        auto ray=third.definition.origin-b.w.eye;
+        int changes=0;
+        auto previous=b.frame().mill.definition.id;
+        for(int n=0;n<100;++n) {
+            b.w.yaw=std::atan2(ray.x,ray.z);
+            b.w.pitch=0;
+            b.client.move(b.w,n>=20,0,n<20,true);
+            pump();
+            check(b.frame().otherMills.size()==1);
+            auto &main=b.frame().mill;
+            auto &other=b.frame().otherMills.front();
+            check((main==flight && other==third) || (main==third && other==flight));
+            changes+=previous!=main.definition.id;
+            previous=main.definition.id;
+        }
+        check(changes==1 && previous==third.definition.id && a.frame().mill==flight);
+        send(b,mill);
+        send(b,millNext);
+        check(b.frame().otherMills.empty() && b.frame().mill.definition==defs[1]);
+        send(b,millNext);
+        check(b.frame().mill==third && b.frame().otherMills.at(0)==flight);
+        send(b,brake);
+        check(!a.frame().mill.brake && a.frame().otherMills.at(0)==b.frame().mill && b.frame().mill.brake);
+        send(b,brake);
+        send(b,mill);
+        std::cout<<"100 crossing frames, both mills retained, "<<changes<<" primary change\n";
+    }
     go(collect,limited);
     go(save);
     auto bytes=save::read(config.file,save::Budget::largeField);
     auto r=records::openChecked(bytes,save::Budget::largeField);
-    check(r.get()==0x31565253 && r.get()==millSaveVersion);
-    auto damaged=bytes;damaged[44]^=1;damaged.resize(damaged.size()-4);
+    check(r.get()==0x31565253 && r.get()==objectSaveVersion);
+    auto damaged=bytes;damaged[52]^=1;damaged.resize(damaged.size()-4);
     records::Writer forged{std::move(damaged)};records::seal(forged,save::Budget::largeField);
     save::publish(config.file,forged.data,nullptr,save::Budget::largeField);
     auto gen=world.epoch();
@@ -135,12 +168,13 @@ void run(Options config,const char *plan) {
     // Both wheel checkpoints remain intact. Cross-owner validation must fail.
     auto carried=save::read(config.file,save::Budget::largeField);
     auto record=records::openChecked(carried,save::Budget::largeField);
-    check(record.get()==0x31565253 && record.get()==millSaveVersion);
+    check(record.get()==0x31565253 && record.get()==objectSaveVersion);
     record.get();record.get();record.wide();
+    check(record.wide()==AuthoredScene::installed().revision);
     check(record.get()==0 && record.get()==0 && record.get()==defs.size());
     record.get();check(record.get()==1);
     auto missing=carried;
-    missing.at(40)=0;
+    missing.at(48)=0;
     missing.resize(missing.size()-4);
     records::Writer unbalanced{std::move(missing)};records::seal(unbalanced,save::Budget::largeField);
     save::publish(config.file,unbalanced.data,nullptr,save::Budget::largeField);
@@ -194,7 +228,7 @@ void run(Options config,const char *plan) {
     check(link->take().frame->mill==a.frame().mill);
     check(empty.installation().checkpoint()==world.installation().checkpoint());
     std::cout<<"observer equality, 9 transfers, "<<defs.size()<<" authored mills\n";
-    // Both installations under head alongside the burning range.
+    // Simultaneous installations under head alongside the burning range.
     check(a.client.previewMills(defs,0,a.w));pump();a.expect(previewMills);
     go(oak);go(shake);
     for(int i=0;i<4;++i)go(chop);
@@ -208,9 +242,20 @@ void run(Options config,const char *plan) {
     check(world.join(b.link));read();
     go(mill);send(b,mill);send(b,millNext);
     go(gate);if(defs.size()>1)send(b,gate);
+    if(!plan) {
+        send(b,millNext);
+        send(b,gate);
+        send(b,mill);send(b,millNext);
+    }
     benchTicks("open gate(s), active range and tap",120);
     check(a.frame().mill.loadJ>0 && b.frame().mill.loadJ>0);
     auto firstMill=a.frame().mill,secondMill=b.frame().mill;
+    auto neighbours=a.frame().otherMills;
+    if(!plan) {
+        check(neighbours.size()==1 && neighbours[0].definition==defs[2] &&
+              neighbours[0].loadJ>0 && neighbours[0].transitKg>0 && b.frame().otherMills.empty());
+        std::cout<<"third load J "<<neighbours[0].loadJ<<" third race kg "<<neighbours[0].transitKg<<"\n";
+    }
     go(cistern);go(valve);go(cup);go(bench);go(decant);
     auto hot=a.frame().workshop.hearth;
     check(hot.burning && hot.consumedKg>0 && hot.transferKg>0 && hot.panKg>0);
@@ -218,6 +263,7 @@ void run(Options config,const char *plan) {
     check(a.frame().workshop.hearth==hot);
     go(mill);send(b,mill);send(b,millNext);
     check(a.frame().mill.loadJ>=firstMill.loadJ && b.frame().mill.loadJ>=secondMill.loadJ);
+    if(!plan)check(a.frame().otherMills.at(0).loadJ>=neighbours[0].loadJ);
     std::cout<<"hot reload plate C "<<hot.plateC<<" pan kg "<<hot.panKg<<" load J "
              <<firstMill.loadJ<<" / "<<secondMill.loadJ<<"\n";
 }

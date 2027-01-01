@@ -127,7 +127,7 @@ int run(const std::vector<Path> &args) {
             if(arg=="--cells")cfg.cells=unsigned(n);
             else cfg.material=unsigned(n);
         } else if(arg=="--help") {
-            std::cout<<"voxel_object [source [result.mvx]] [--cells 4..192] [--solid] [--material 1..16]\n"
+            std::cout<<"voxel_object [source [result.mvx]] [--cells 4..192] [--solid] [--material 1..24]\n"
                        "             [--z-up] [--replace] [--view] [--check]\n"
                        "OBJ is native. FBX, BLEND, GLB, GLTF, STL and PLY use local Blender.\n"
                        "No output path opens the editable Windows preview. --check validates without saving.\n";
@@ -136,7 +136,7 @@ int run(const std::vector<Path> &args) {
         else if(input.empty())input=arg;
         else output=arg;
     }
-    if(cfg.cells<4 || cfg.material>16)throw std::invalid_argument("Invalid grid size or palette index");
+    if(cfg.cells<4 || cfg.material>=colors.size())throw std::invalid_argument("Invalid grid size or palette index");
     if(input.empty() && (check || !output.empty()))throw std::invalid_argument("Missing source");
     if(!input.empty() && !output.empty() && fs::exists(output) && fs::equivalent(input,output))
         throw std::invalid_argument("Choose a separate output path");
@@ -144,7 +144,7 @@ int run(const std::vector<Path> &args) {
     if(!input.empty()) {
         object=load(input,cfg);
         auto inspection=object.inspection();
-        std::cout<<"MVX1  "<<inspection.cells[0]<<" occupied cells, "<<inspection.chunks[0]<<" chunks at 128 cells/m\n";
+        std::cout<<"MVX1  "<<inspection.cells[0]<<" occupied cells, "<<inspection.chunks[0]<<" chunks at "<<object.scale<<" cells/m\n";
         if(!output.empty() && !check)save(object,output,replace);
     }
     if(view || (!check && output.empty())) {

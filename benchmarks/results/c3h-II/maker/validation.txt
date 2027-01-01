@@ -1,0 +1,13 @@
+Reverted GUI paint 0 82 36 1056772 -> 1056779
+Stove MVX1 occupied=843241 shaped=9332 chunks=497 metadata_equal=1 unedited_bytes_equal=1 original_bytes=1079179 encoded_bytes=1079179 localized_edit=1 decode_us=5033 encode_us=3623
+Mesh import, coverage, enclosed fill, negative space, MVX editing and publication passed
+revision 18410738031982492063 definitions 4 instances 5
+object 501 stool.mvx at 3.7 -0.9 -1 yaw 0 size_m 0.40625 0.449219 0.40625 cells 25360 volume_m3 0.0120811
+object 502 mug.mvx at 4 0 1.25 yaw 180 size_m 0.117188 0.09375 0.0859375 cells 2932 volume_m3 0.000174473
+object 503 flower.mvx at 5 0 1.25 yaw 180 size_m 0.09375 0.220703 0.0742188 cells 2572 volume_m3 0.000150084
+object 504 stove.mvx at 5.4 -0.9 -1 yaw 180 size_m 1.6875 1.86719 0.765625 cells 843241 volume_m3 0.39985
+object 505 stool.mvx at 7 -0.9 -1 yaw 90 size_m 0.40625 0.449219 0.40625 cells 25360 volume_m3 0.0120811
+stool F4D8CE1059ED5B5FA6687572F188C06E582245C58E6FF2F50E9F295E31A18D99
+mug F68949CE0F12EA0D55A9E4463FA0F9A8886AA06B2ADB1807BCEDBC570FED8AA2
+flower 3E54E1960E0303C6C95C7C0E97A1932A728A9FADB4D290741BB5F788A1C82405
+stove 96DED207D65B6EB8F9CC38BB203162D89A6D122CE0C20885D2B49CCB816DA43F

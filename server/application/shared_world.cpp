@@ -148,6 +148,8 @@ Authority::Authority(Options config):options(std::move(config)) {
     // The shape library and timber profiles drive actual hits. Build them
     // before starting the clock, even when there is no GPU client.
     (void)Harvest::grip(forest::oak,.1,3);
+    (void)AuthoredScene::installed();
+    historicalEnvelope=!options.initialMills;
     if(options.resume)load();
     else {
         land=std::make_unique<Terrain>();
@@ -163,10 +165,12 @@ Authority::Authority(Options config):options(std::move(config)) {
 }
 void Authority::save() const {
     records::Writer w;
-    unsigned version=!mills.empty() || workshop->replenished()?millSaveVersion:
-        workshop->changed()?workshopSaveVersion:labs->empty()?saveVersion:stationSaveVersion;
+    unsigned version=objectSaveVersion;
+    if(historicalEnvelope && mills.empty() && !workshop->replenished())
+        version=workshop->changed()?workshopSaveVersion:labs->empty()?saveVersion:stationSaveVersion;
     w.put(magic);w.put(version);w.put(recipe);w.put(options.seed);
     w.wide(counters.physical);
+    if(version>=objectSaveVersion)w.wide(AuthoredScene::installed().revision);
     if(version>=workshopSaveVersion)w.put(!labs->empty());
     if(!labs->empty())labs->write(w);
     if(version>=workshopSaveVersion) {
@@ -174,7 +178,7 @@ void Authority::save() const {
         w.put(unsigned(site.size()));
         w.data.insert(w.data.end(),site.begin(),site.end());
     }
-    if(version==millSaveVersion) {
+    if(version>=millSaveVersion) {
         w.put(unsigned(mills.size()));
         for(auto &m:mills) {
             auto state=m.owner.checkpoint();
@@ -197,9 +201,10 @@ void Authority::load() {
     auto r=records::openChecked(bytes,budget);
     records::valid(r.get()==magic);
     auto version=r.get();
-    records::valid(version>=saveVersion && version<=millSaveVersion &&
+    records::valid(version>=saveVersion && version<=objectSaveVersion &&
                    r.get()==recipe && r.get()==options.seed);
     Id physical=r.wide();
+    if(version>=objectSaveVersion)records::valid(r.wide()==AuthoredScene::installed().revision);
     auto restored=std::make_unique<Laboratory>();
     if(version==stationSaveVersion)restored->restore(r);
     if(version>=workshopSaveVersion) {
@@ -213,9 +218,9 @@ void Authority::load() {
     std::vector<Mill> pending;
     std::vector<RiverMill::Definition> definitions;
     double delivered=0;
-    if(version==millSaveVersion) {
+    if(version>=millSaveVersion) {
         auto count=r.get();
-        records::valid(count<=RiverMill::capacity && options.seed==3701);
+        records::valid(count<=RiverMill::capacity && (options.seed==3701 || (!count && version>=objectSaveVersion)));
         for(unsigned i=0;i<count;++i) {
             auto revision=r.get(),flask=r.get();
             auto mill=RiverMill::restore(r.take(r.get()));
@@ -238,7 +243,7 @@ void Authority::load() {
         std::make_unique<RiverWorkshop>(RiverWorkshop::restore(*next,plant,physical)):
         std::make_unique<RiverWorkshop>(*next);
     records::valid(delivered==.25*building->waterReceipts() &&
-                   (version==millSaveVersion || !building->replenished()));
+                   (version>=millSaveVersion || !building->replenished()));
     if(!definitions.empty())RiverMill::validate(*next,definitions);
     auto ownersUs=elapsed(stage);stage=Clock::now();
     auto prepared=WorldImage::capture(*next,options.regional);
@@ -247,6 +252,7 @@ void Authority::load() {
     if(options.regional)WorldImage::refresh(local,*next,true,true,false,&prefix);
     detailDue=options.regional && next->liquid();
     labs=std::move(restored);
+    historicalEnvelope=version<=stationSaveVersion || (version==workshopSaveVersion && !options.initialMills);
     mills=std::move(pending);
     workshop=std::move(building);
     land=std::move(next);
@@ -380,7 +386,7 @@ Verdict Authority::hydraulics(Seat &s,const Command &c) {
     auto &m=mills[index];
     auto to=m.owner.definition().origin+RiverMill::rotor(m.owner.definition())-w.eye;
     if(s.lab>=0 || length(to)>9. || dot(to,w.forward())<.60*length(to))return unavailable;
-    if(c.target!=index || c.phase!=m.revision)return conflict;
+    if(c.target!=m.owner.definition().id || c.phase!=m.revision)return conflict;
     try {
         using Op=RiverMill::Operation;
         if(c.action==Action::collect) {
@@ -413,8 +419,13 @@ Verdict Authority::execute(Seat &s,const Command &c) {
     Walker w{s.pose.eye,c.yaw,c.pitch};
     if(c.action==Action::comparison || c.action==Action::inspectSize) {
         if(c.action==Action::inspectSize) {
-            if(!s.departure || c.target>9)return invalid;
-            s.pose=SizeComparison::view(unsigned(c.target));
+            auto &bay=AuthoredScene::installed();
+            if(!s.departure || c.target>=10+bay.instances.size())return invalid;
+            if(c.target<10)s.pose=SizeComparison::view(unsigned(c.target));
+            else {
+                s.pose=bay.view(unsigned(c.target-10));
+                s.pose.eye=s.pose.eye+SizeComparison::origin;
+            }
         } else if(!s.departure) {
             s.departure=Seat::Departure{w,s.lab};
             s.lab=-1;
@@ -620,7 +631,17 @@ void Authority::tick() {
         auto &i=s.intent;
         if(s.expiry>counters.ticks && (i.ahead || i.right || i.up)) {
             auto old=s.pose.eye;
-            if(s.departure)SizeComparison::walk(s.pose,i.ahead,i.right,(i.fast?5.:2.4)*World::step);
+            if(s.departure) {
+                old=AuthoredScene::walkingPosition(old-SizeComparison::origin)+SizeComparison::origin;
+                s.pose.eye=old;
+                SizeComparison::walk(s.pose,i.ahead,i.right,(i.fast?5.:2.4)*World::step);
+                if(AuthoredScene::installed().blocks(s.pose.eye-SizeComparison::origin)) {
+                    // A close-up can be just inside one stride of the table.
+                    // Let the walker stand up even if the stride is blocked.
+                    s.pose.eye=old;
+                    s.pose.eye.y=SizeComparison::standing;
+                }
+            }
             else land->move(s.pose,i.ahead,i.right,i.up,(i.fast?24.:5.)*World::step);
             if(blocked(old,s.pose.eye))s.pose.eye=old;
             if(options.laboratories && s.lab<0) {
@@ -695,11 +716,18 @@ void Authority::publish() {
         if(!mills.empty()) {
             f->millIndex=closest(s.pose.eye);
             auto &m=mills[f->millIndex];
-            f->millRevision=m.revision;
             f->carryingWater=std::ranges::any_of(mills,[&](auto &v){return v.carrier==s.id;});
-            f->waterWaiting=m.flask && !m.carrier;
-            f->millVisible=length(s.pose.eye-m.owner.definition().origin)<=80.;
-            if(f->millVisible)f->mill=m.owner.view();
+            auto nearby=[&](const Mill &site) {
+                return length(s.pose.eye-site.owner.definition().origin)<=RiverMill::visibility;
+            };
+            f->millVisible=nearby(m);
+            if(f->millVisible) {
+                f->millRevision=m.revision;
+                f->waterWaiting=m.flask && !m.carrier;
+                f->mill=m.owner.view();
+                for(auto &site:mills)
+                    if(&site!=&m && nearby(site))f->otherMills.push_back(site.owner.view());
+            }
         }
         if(s.lab>=0) {
             f->station=s.lab;
@@ -834,7 +862,7 @@ bool Client::act(Action a,Terrain &t,const Walker &w) {
             }
         }
     } else if(a>=Action::gate && a<=Action::collect) {
-        c.target=frame->millIndex;
+        c.target=frame->mill.definition.id;
         c.phase=frame->millRevision;
     } else if(a==Action::deliver) {
         c.phase=frame->workshop.revision;
@@ -859,7 +887,8 @@ bool Client::visit(unsigned index,Terrain &,const Walker &w) {
                    w.yaw,w.pitch,{},unsigned(stations[index].id)});
 }
 bool Client::inspectSize(unsigned choice,const Walker &w) {
-    if(!frame || choice>9 || !SizeComparison::contains(frame->self.pose.eye))return false;
+    if(!frame || choice>=10+AuthoredScene::installed().instances.size() ||
+       !SizeComparison::contains(frame->self.pose.eye))return false;
     return submit({frame->stamp.generation,frame->self.visit,sequence+1,Action::inspectSize,
                    w.yaw,w.pitch,{},choice});
 }

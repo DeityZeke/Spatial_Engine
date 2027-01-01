@@ -1,5 +1,41 @@
 # C3 implementation and qualification
 
+## C3h-II
+
+1 January 2027 · **0.1.4:0** · `c3/consolidation` from `71f7f5d` · [Editor](Make_Voxel_Object.md) · [Place objects](../game/gameplay/Authored_scene.md) · [Play](Shared_Riverlands.md#size-comparison) · [Full evidence and reproduction](../benchmarks/results/c3h-II/README.md)
+
+![A player inspecting a hollow ceramic mug on the comparison platform](../benchmarks/results/c3h-II/world/mug.png)
+
+### From the maker to the world
+
+The original tool accepted the fixed maker palette and full cubes at 128 cells per metre. Horizontal orbit moved opposite the drag. The editor now uses a left shape library, bottom palette and top controls for size, position, snap, modes, orientation, camera, undo and redo. Horizontal orbit follows the drag. The [graphical record](../benchmarks/results/c3h-II/README.md) shows each step from a blank object to the actual game. A separate reference copy kept the stove geometry. The shipped assets came from the graphical tool. The shared placement CLI assembled the instances.
+
+| Capability | C3h | C3h-II |
+|---|---|---|
+| Editable native templates and pitch | Cube, 1/128 m | 15 templates × 24 rotations, 1/128 or 1/256 m per asset |
+| Stamp and palette | Single cell, fixed 16 entries | XYZ sizes and grid snap, four footprints, pick, native named palettes up to 24 entries, optional local variation |
+| Mesh conversion | Seven sources | Same seven checked again, 38,444 occupied locations in the pulley fixture |
+| Static placement | No maker placements | Four definitions and five stable poses, limit 12 per bay |
+| Mill authoring | Two slots, closest site | Three authored, up to eight, multiple visible, fourth tested through Studio |
+| Workshop and stations | One installed workshop, 137 stations | Workshop retained, 0 original stations converted in place |
+| Controlled domains / instruments / diagnostics | 52 / 55 / 30 | 52 / 55 / 30 |
+| Historical local routes / technical controls | 42 / 8 | 42 / 8 |
+| Bounded ordinary IDs / missing / fully qualified | 40 / 192 / 0 | 42 / 190 / 0 |
+
+**GEO-06** now has ordinary shaped inspection. **GEO-08** has independent placements of a shared definition. Mutable detachment is outstanding. The [bay](../game/gameplay/Authored_scene.md) uses rigid local transforms, the original rotated convex cuts and per-entry volume. The [view](../client/presentation/comparison_view.inl) reads a six-metre aim query. Movement clearance and inspection approaches are checked on the server. Simple fit at a support plane is the only support test. Each stool has a separate ID and transform. Both share the cell map. No mutable damage, fuel credit, heat, removal or transfer is inferred. A new blueprint or inventory framework was unnecessary.
+
+**HYD-01 through HYD-05** retain their previous limits with several instances now operating together. The [authored third mill](../game/content/riverlands.mills) sits 28.28 m from 401. Both stay visible across a nearest-site switch. [Studio and controller results](../benchmarks/results/c3h-II/mills/README.md) cover duplicate, edit, save and reopen, gate work, a contested flask, delivery, disconnect and restart. The range still allows one active cutting pattern plus a spare beam. Existing material receipts describe real transfer obligations. Static art has no such source and cannot replenish them.
+
+### Compatibility, measurement and remaining work
+
+Use matching wire 8 peers. New SRV1 v5 saves require matching scene definitions. Preserve the referenced files with a world. A revision mismatch rejects the load. [Earlier readers](C3_Controls.md#shared-restoration-and-conversion-limits) retain their own records. The original stove was unchanged. [246 Release and seven Debug tests](../benchmarks/results/c3h-II/README.md) passed, including historical controls. Automated graphical runs used both presentation profiles with visual review. Independent owner testing is pending.
+
+[Full preview preparation](../benchmarks/results/c3h-II/voxel/README.md) fell from 72.85 to 7.13 ms median on the reference stove after resolving neighbouring chunks once per block. Each committed brush still copies the object and rebuilds its exposed surface. The two calibration sweeps measured 1.93 and 4.02 ms median GPU compute. The earlier overlapping mill sweep measured 9.70 ms working, above the 5–8 ms combined target. Simultaneous three-mill, range and tap activity measured 31.5 µs median and 43.0 µs P99 for the bounded local authority run. The observed 294 ms reload was dominated by synchronous terrain reconstruction. These measurements cover separate workloads.
+
+The local Windows package in `build-unified` includes the game, server, tools, content and shaders, 38 files totalling 135,061,049 bytes. Full preservation verification passed. The project remains on the consolidation branch. No merge, promotion or push.
+
+**Recommended C3i.** Detach one shared instance through an authorized local edit, preserve the sibling and recover actual material through an explicit owner. Check rollback and reconnect across edits, then measure repeated work, render cost and cold restoration. Keep botanical assemblies, nested editing history, arbitrary hydraulic networks and broad optimization deferred. No separate modular botanical proposal accompanied this request. The flower tests fine geometry only. The prepared forest remains in service.
+
 ## C3h · Physical installations and development tools
 
 1 January 2027 · **0.1.3:0** on `c3/consolidation`, based on `4f9bf62`. The reviewed C3g commit preceded the size bench, correction and camera smoothing. This is a bounded implementation checkpoint. No promotion, merge or push.

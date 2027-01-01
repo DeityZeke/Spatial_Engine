@@ -51,7 +51,7 @@ The stove is still recognizably a box-bodied appliance. It succeeds because the 
 - Voxel size `0.0078125` m; chunk size 16; 497 stored chunks.
 - Shape library `microvoxel-studio-v2`; orientation library `cube-rotations-bfs-xyz-v1`.
 - Decoded occupied-cell bounds: 216 × 239 × 98 cells (approximately 1.69 × 1.87 × 0.77 m), assuming the inferred X-fastest, then Y, then Z local cell indexing. These are occupied-grid bounds, not exact partial-shape surface bounds.
-- 843,241 non-empty cell records after expanding runs. Multiple raw shape-byte values are present (0, 32, 48 and 128). These values are observations of the serialized data, **not** documented shape IDs or a recommendation for encoding new files. Use the repository's actual decoder and shape/orientation registry.
+- The [shared reader](../game/content/authored.cpp) finds 843,241 occupied cells. Of these, 9,332 use partial templates. The actual template IDs present are 0, 2, 3 and 8. Each word uses the low 12 bits for the palette index, bits 12–19 for the template and the upper bits for rotation. Empty cells are zero.
 - Palette: 16 non-empty entries in four groups below. These are palette entries, not necessarily 16 distinct physical materials.
 
 | Palette group | Colors in the file |
@@ -62,6 +62,33 @@ The stove is still recognizably a box-bodied appliance. It succeeds because the 
 | Ember | `#3a0d06` `#7a1907` `#b52d08` `#e2550d` `#ff8a1e` |
 
 These counts and colors describe this asset, not mandatory complexity budgets, palette requirements or proof of working hinges, hollow combustion chambers, airflow, heat or emissive rendering. Those features must be implemented and verified independently if requested.
+
+### Editing full MVX1 objects
+
+Use [Make Voxel Object](../docs/Make_Voxel_Object.md) to design from scratch or reopen a supported asset. Work on a copy of the stove. The [round-trip checks](../benchmarks/results/c3h-II/voxel/README.md) cover no-op preservation, a localized edit and all 360 template and orientation pairs. A mesh import initially rasterizes full cells. Partial cells can be authored deliberately afterward.
+
+The [shape registry](../engine/geometry/cell_shapes.hpp) clips a unit cell with planes. Each row describes the template **before** rotation, with local Y pointing up.
+
+| ID | Form | Example use |
+|---|---|---|
+| 0 | Cube | Main stock and flat panels |
+| 1 | Lower half slab | Thin facing or lip |
+| 2 | Wedge rising along +X | Diagonal supports and rim transitions |
+| 3 | Two slopes rising together along +X and +Z | Corners of a tapered foot |
+| 4 | Bevel along Z | Clipped upper edge |
+| 5 | Five-plane rounded edge | Softer rails or a curved vessel rim |
+| 6 | Sixteen-plane rounded corner | A convex transition between rails |
+| 7 | Low ramp rising to half height | Shallow surface detail |
+| 8 | Diagonal cut across the positive XYZ corner | Small facets on a handle or foot |
+| 9–14 | Slabs of 1, 2, 3, 5, 6 and 7 eighths of full height, respectively | Sheet stock, petals, lips and shims |
+
+The round templates have deliberate planar facets. Sculpt concave forms by leaving space or removing material. Rotate each template with the 24 proper cube orientations in [the inspection registry](../game/presentation/inspection.cpp). A quarter turn changes the occupied part of the cell. Assembly placement has its own transform. When stamping a region, each cell repeats the chosen template. Inspect edge alignment before committing a large stamp.
+
+One definition has one storage pitch, either **1/128 m** or **1/256 m**. A larger brush writes multiple cells at this pitch. Editing increments control alignment independently. Use about **4 mm** as a starting thickness for readable paper, grass blades, cloth, leaves and petals. A half slab at 128 cells per metre and one full cell at 256 both have a thickness of 3.90625 mm. Reduce thickness for a taper, reinforce seams and veins where helpful, then inspect at play distance. Exaggerating visual thickness alone gives no basis for assigning mass, stiffness or permeability. Document the effective thickness or physical model when those properties matter.
+
+The editor admits the compact full-object MVX1 dialect with zero pivot and Euler angles, 16³ chunks, the v2 shape library, printable plain names and up to 24 nonempty palette entries. It preserves existing palette slots. New objects add oak, walnut, two ceramic appearances and four botanical colours to the stove swatches. Palette labels alone assign no density or combustion properties.
+
+The optional variation setting modulates RGB brightness in object-local cell coordinates by up to 6.25% while retaining palette IDs. Disable it for a flat finish. Original files without this setting keep their previous palette colours on opening. Check that metal seams and material boundaries stay readable with variation both on and off.
 
 ## 4. Geometry: sculpt the form, not the bounding box
 
@@ -149,7 +176,7 @@ For each non-placeholder object:
 
 1. Inspect the repository's existing asset authoring APIs, sample assets, exact voxel scale, material palette, shape library and orientation mapping. Read local `AGENTS.md` instructions. Load the supplied stove as a style reference when accessible.
 2. Decide the intended dimensions, purpose, component structure, silhouette, voids and edge treatments. Identify what should remain sharp and what should be sloped, faceted or rounded.
-3. Construct the primary and secondary geometry with supported primitives, profiles, subtractive operations and edge shapes. Add tertiary relief and material variation only after the form works.
+3. Construct the primary and secondary geometry with supported primitives, profiles, subtractive operations and edge shapes. Add tertiary relief and material variation only after the form works. When testing authoring, build through the visible editor, save, reopen and inspect the result. If an operation is missing, extend the shared path and finish the object through it. Preserve screenshots of the intermediate form as well as the finished work.
 4. Export using the established serializer. Round-trip through the existing loader/editor; validate scale, pivot, palette, shape IDs and component metadata.
 5. Render or inspect at front, side, top and three-quarter angles. Inspect close-up and at normal gameplay distance, preferably with existing lighting. Check that a new model remains recognizable even with a neutral material or silhouette view. If possible, compare against the supplied stove in the same environment.
 6. Correct generic box-like silhouettes, oversized details, fake openings, accidental seams, unsupported shapes, inconsistent scale and unnecessary noise. Retain intentionally simple and sharp components.

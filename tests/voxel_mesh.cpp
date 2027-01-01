@@ -1,4 +1,6 @@
 #include "voxel_mesh.hpp"
+#include <bit>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -78,7 +80,7 @@ void formats() {
     asset.put({-17,5,3},0);
     check(asset.chunks.size()==1 && asset.cells==1);
     reject([&]{asset.put({256,0,0},1);});
-    reject([&]{asset.put({0,0,0},17);});
+    reject([&]{asset.put({0,0,0},25);});
     for(int z=0;z<16;++z)for(int y=0;y<16;++y)for(int x=0;x<16;++x)
         asset.put({x,y,z},1+x%2);
     auto bytes=encode(asset);
@@ -106,9 +108,149 @@ void formats() {
     check(open(path,{}).chunks==edited.chunks);
     std::filesystem::remove(path);
 }
+void templates() {
+    namespace art=clearing::authored;
+    Object obj;
+    obj.scale=256;
+    obj.name="Fluted cup";
+    obj.labels[19]="Custom glaze";
+    obj.palette[19]=0x881337;
+    // Address all 360 shape/orientation pairs. Coordinates cross both
+    // signed axes and chunk boundaries.
+    for(unsigned s=0;s<15;++s)for(unsigned r=0;r<24;++r)
+        obj.put({int(r)-12,int(s)-7,-1},(r<<20)|(s<<12)|19);
+    auto copy=decodeAsset(encode(obj));
+    check(copy.cells==360 && copy.chunks==obj.chunks && copy.scale==256 && copy.variation);
+    check(copy.labels==obj.labels && copy.palette==obj.palette && copy.name==obj.name);
+    auto image=copy.inspection();
+    check(image.shaped[0]==14*24 && image.words[3]==256);
+    constexpr unsigned cuts[]={0,1,1,2,1,5,16,1,1,1,1,1,1,1,1};
+    for(unsigned s=0;s<15;++s)for(unsigned r=0;r<24;++r) {
+        auto a=clearing::inspection::planes(image.words,(s<<12)|(r<<20)|19);
+        check(image.words[a]==cuts[s]);
+        for(unsigned axis=0;axis<3;++axis) {
+            auto next=art::turn(r,axis);
+            auto b=clearing::inspection::planes(image.words,(s<<12)|(next<<20)|19);
+            for(unsigned i=0;i<cuts[s];++i) {
+                auto plane=[&](unsigned address) {
+                    std::array<float,4> m;
+                    for(unsigned j=0;j<4;++j)m[j]=std::bit_cast<float>(image.words[address+1+i*4+j]);
+                    return m;
+                };
+                // A positive quarter-turn maps the next basis vector to
+                // its successor. The plane offset stays invariant.
+                auto from=plane(a), to=plane(b);
+                unsigned u=(axis+1)%3,v=(axis+2)%3;
+                check(from[axis]==to[axis] && from[u]==to[v] && -from[v]==to[u] && from[3]==to[3]);
+            }
+            for(int n=1;n<4;++n)next=art::turn(next,axis);
+            check(next==r);
+        }
+    }
+    reject([&]{art::turn(24,0);});
+    reject([&]{art::turn(0,3);});
+    for(unsigned word:{0x1000u,0xf001u,(24u<<20)|1,0x80000001u,4095u})
+        reject([&]{copy.put({0,0,0},word);});
+    check(copy.chunks==obj.chunks);
+    copy.scale=127;
+    reject([&]{encode(copy);});
+    reject([]{raster(parse(cube),{8,1,false,false,0});});
+    auto imported=raster(parse(cube),{8,21,true,false,256});
+    check(imported.scale==256 && imported.at({0,1,0})==21);
+    // Variation stays in object space and never mutates the saved palette.
+    auto before=art::shade(copy.palette[19],{-4,-2,-8});
+    obj.put({150,-15,-12},11);
+    auto after=decodeAsset(encode(obj));
+    check(after.palette==copy.palette && before==art::shade(after.palette[19],{-4,-2,-8}));
+    int lo=255,hi=0,previous=0;
+    for(int x=-32;x<32;++x) {
+        auto c=art::shade(0x808080,{x,0,0});
+        int v=c&255;
+        check(c==unsigned(v)*0x010101 && v>=120 && v<=136);
+        if(x!=-32)check(std::abs(previous-v)<=2);
+        lo=std::min(lo,v);hi=std::max(hi,v);previous=v;
+    }
+    check(hi-lo>=8);
+    obj.variation=false;
+    check(!decodeAsset(encode(obj)).variation);
+}
+void shapedFixture() {
+    auto root=std::filesystem::path(__FILE__).parent_path().parent_path();
+    auto path=root/"examples/Cast_iron_stove.mvx";
+    std::ifstream f(path,std::ios::binary);
+    Bytes bytes(std::filesystem::file_size(path));
+    check(bool(f.read(reinterpret_cast<char *>(bytes.data()),bytes.size())));
+    auto start=std::chrono::steady_clock::now();
+    auto initial=decodeAsset(bytes);
+    auto loaded=std::chrono::steady_clock::now();
+    auto unedited=encode(initial);
+    auto written=std::chrono::steady_clock::now();
+    auto reopened=decodeAsset(unedited);
+    check(unedited==bytes);
+    // The actual maker desktop edit paints one existing face brass.
+    // Reversing only that palette change must recover the reference file.
+    auto painted=voxel::open(root/"game/content/objects/stove.mvx",{});
+    unsigned differences=0;
+    initial.each([&](Key p,unsigned value){
+        auto newValue=painted.at(p);
+        if(value!=newValue) {
+            check(newValue==((value&~4095u)|11u));
+            ++differences;
+            painted.put(p,value);
+            std::cout<<"Reverted GUI paint "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" "<<value<<" -> "<<newValue<<'\n';
+        }
+    });
+    check(differences==1 && encode(painted)==bytes);
+    check(initial.chunks==reopened.chunks && initial.name=="Cast iron stove" && !initial.variation);
+    check(initial.cells==843241 && initial.scale==128 && initial.chunks.size()==497 && initial.labels.size()==17);
+    check(initial.palette==reopened.palette && initial.labels==reopened.labels);
+    // The original inspection adapter independently interprets the asset.
+    check(clearing::inspection::stoveData(bytes).words==reopened.inspection().words);
+    auto sameHeader=[&](const Bytes &b) {
+        Reader x{bytes},y{b};
+        check(x.header(1,497)==y.header(1,497));
+    };
+    sameHeader(unedited);
+    unsigned shaped=0,mask=0;
+    Key chosen{};
+    initial.each([&](Key p,unsigned v) {
+        auto id=(v>>12)&255;
+        mask|=1<<id;
+        if(id){++shaped;chosen=p;}
+    });
+    check(mask==((1<<0)|(1<<2)|(1<<3)|(1<<8)) && shaped==9332);
+    unsigned original=reopened.at(chosen),material=1+(original&4095)%16;
+    reopened.put(chosen,(original&~4095u)|material);
+    auto edited=encode(reopened);
+    sameHeader(edited);
+    auto changed=decodeAsset(edited);
+    check(changed.chunks==reopened.chunks && changed.at(chosen)!=original);
+    changed.put(chosen,original);
+    check(changed.chunks==initial.chunks);
+    // The saved traversal hint never restores removed chunks. New coordinates
+    // are still represented when an operation also clears an original chunk.
+    auto first=changed.chunks.begin();
+    for(auto v:first->second)changed.cells-=v!=0;
+    changed.chunks.erase(first);
+    changed.put({-256,255,255},3);
+    check(decodeAsset(encode(changed)).chunks==changed.chunks);
+    reject([&]{initial.put(chosen,17);});
+    for(View marker:{"\"position\":[0","microvoxel-studio-v2","cube-rotations-bfs-xyz-v1","\"mode\":\"full"}) {
+        auto bad=bytes;
+        auto at=std::search(bad.begin(),bad.end(),marker.begin(),marker.end());
+        check(at!=bad.end());
+        at[marker.size()-1]='3';
+        reject([&]{decodeAsset(bad);});
+    }
+    std::cout<<"Stove MVX1 occupied="<<initial.cells<<" shaped="<<shaped<<" chunks="<<initial.chunks.size()
+             <<" metadata_equal=1 unedited_bytes_equal="<<(bytes==unedited)<<" original_bytes="<<bytes.size()
+             <<" encoded_bytes="<<unedited.size()<<" localized_edit=1 decode_us="
+             <<std::chrono::duration_cast<std::chrono::microseconds>(loaded-start).count()<<" encode_us="
+             <<std::chrono::duration_cast<std::chrono::microseconds>(written-loaded).count()<<'\n';
+}
 }
 int main() try {
-    shapes();errors();formats();
+    shapes();errors();formats();templates();shapedFixture();
     std::cout<<"Mesh import, coverage, enclosed fill, negative space, MVX editing and publication passed\n";
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<"\n";

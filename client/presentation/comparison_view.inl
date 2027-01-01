@@ -24,6 +24,16 @@ void drawComparison(Game &g,Vulkan &renderer,const Walker &w) {
     constexpr auto mint=RGB(143,239,211),ivory=RGB(250,245,228),gold=RGB(255,203,127);
     comparisonLink(true);
     caption(14,14,"SIZE COMPARISON     /     16 m x 16 m",mint);
+    caption(14,78,"O    Inspect next authored object",mint);
+    auto &scene=shared::AuthoredScene::installed();
+    if(auto target=scene.target(pos,f)) {
+        auto &d=scene.definitions.at(target->definition);
+        auto material=target->word&4095;
+        char info[192];
+        std::snprintf(info,sizeof(info),"#%u   %s    /    %s    /    %.2f cm3 in object",
+            target->id,d.file.c_str(),d.object.labels.at(material).c_str(),1.e6*d.cubicMetres.at(material));
+        caption(14,110,info,gold);
+    }
     int selected=-1;
     for(unsigned i=0;i<=9;i++)if(S::view(i).eye==w.eye)selected=int(i);
     if(selected>=1 && selected<=8) {

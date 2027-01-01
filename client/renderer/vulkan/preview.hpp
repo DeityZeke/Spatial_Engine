@@ -27,11 +27,20 @@ struct Cloud {
 // The terrain pipeline uses the space after the wind indicators for an
 // optional local-space installation. See Indicators in terrain.comp.
 struct TerrainInstallation {
+    static constexpr size_t maxMills=8,perSite=2048,capacity=maxMills*perSite;
+    struct MillPose {
+        float origin[3],time;
+        float yaw[2],rotor[2],shaft[2],lift,clutch;
+        float bearing;
+        unsigned begin,end,pad;
+    };
     struct Header {
         float origin[3],time;
         float watts,plateC,flowKg,shaftFlow;
-        float burning,bearingHeight,window,door;
-        float yaw[2]{},rotor[2]{},shaft[2]{},lift{},clutch{};
+        float burning;
+        unsigned millCount;
+        float window,door;
+        MillPose mills[maxMills]{};
     } header{};
     struct Node {
         float low[3];
@@ -39,10 +48,10 @@ struct TerrainInstallation {
         float high[3];
         unsigned colour;
     };
-    static constexpr size_t capacity=2048;
     std::vector<Node> nodes;
 };
-static_assert(sizeof(TerrainInstallation::Node)==32 && sizeof(TerrainInstallation::Header)==80);
+static_assert(sizeof(TerrainInstallation::Node)==32 && sizeof(TerrainInstallation::MillPose)==64 &&
+              sizeof(TerrainInstallation::Header)==48+8*64);
 struct Camera {
     float eye[3], time;
     float forward[3], daylight;

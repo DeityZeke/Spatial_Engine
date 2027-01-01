@@ -1,8 +1,8 @@
 # Consolidation and reference world
 
-**C3h · 0.1.3:0** · [Evidence](../Consolidation_Report.md) · [Installed routes](../C3_Migration.md) · [Authoring workflow](../../game/README.md#shared-authoring). The installed workshop, two independently authored mills and mesh conversion tools are available. A new game on seed 3701 admits the shipped pair.
+**C3h-II · 0.1.4:0** · [Implementation report](../Consolidation_Report.md) · [Installed routes](../C3_Migration.md) · [Maker guide](../Make_Voxel_Object.md). The calibration bay admits four authored definitions with five placements. Riverlands has three independently authored mills.
 
-1. **C3h follow-up.** Retain the bounded [watermill controls](../Shared_Riverlands.md#watermills) and independent hydraulic references. Repeat connected tests over longer burn and replenishment sequences, compare non-default pressure heads and evaluate whether short-range placement requires publishing more than one installed scene at once.
+1. **C3i candidate.** Start with detaching one editable instance from a shared definition. Check failure before publication, saved differences, observer independence and material recovery. Compare the original shared stove control. Preserve overlapping mill interest and repeat hydraulic and workshop loads for longer.
 2. Retain all original controls. Assess the remaining instrument-only physical experiments individually. The original delayed wheel and rack retain their independent reference settings. Keep 52 deliberately controlled comparisons and 30 diagnostic trials available. Reassess per ID. Physical owners must publish their occupied geometry and balances.
 3. **C3i.** Check several connected installations under load and through failure, concurrent joins and restoration, both render modes and supported historical formats. Keep production qualification and permanent baseline promotion separate. Owner approval remains required for promotion.
 
