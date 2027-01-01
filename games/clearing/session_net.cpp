@@ -155,7 +155,7 @@ void Listener::receive(Connection &c,View bytes) {
     auto kind=r.get();
     if(!c.link) {
         valid(kind==hello && r.get()==protocol && r.get()==recipe && r.get()==seed && r.rest.empty());
-        c.link=host.open(delegate);
+        c.link=host.open(delegate,wake);
         delegate=false;
         return;
     }
@@ -253,6 +253,7 @@ void Listener::publish(net::Peer peer,Connection &c) {
     c.outstanding=f.stamp;c.since=Clock::now();
 }
 void Listener::service(unsigned timeoutMs) {
+    if(!wake && !peers.empty())timeoutMs=std::min(timeoutMs,2u);
     for(auto &e:wire.poll(timeoutMs)) {
         if(e.kind==net::Event::connected)peers.try_emplace(e.peer);
         else if(auto it=peers.find(e.peer);it!=peers.end()) {
@@ -279,13 +280,12 @@ Remote::Remote(std::uint16_t port,Terrain &client)
 Remote::~Remote() {link->close();thread.join();}
 void Remote::run(std::uint16_t port,const WorldBasis &decoder) {
     try {
-        net::Transport wire;
         auto peer=wire.connect("127.0.0.1",port);
         Writer w;w.put(hello);w.put(protocol);w.put(recipe);w.put(decoder.seed);send(wire,peer,w);
         Decoded cache;
         auto last=Clock::now();
         while(!link->closed) {
-            for(auto &e:wire.poll(2)) {
+            for(auto &e:wire.poll(wake?50:2)) {
                 if(e.kind==net::Event::disconnected) {link->close("Server disconnected");return;}
                 if(e.kind==net::Event::frame) {
                     receiveState(link,e.bytes,decoder,cache);

@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 #include <thread>
 
@@ -69,12 +70,16 @@ struct Inputs {
 
 // Typed mailboxes on either side of the transport. One consumer per lane.
 // Poses replace poses. Outcomes remain queued until that consumer takes them.
+using Notification=std::function<void()>;
 class Channel {
+    const Notification inputReady,frameReady;
     mutable std::mutex mutex;
     Inputs pending;
     Delivery latest;
     std::string reason;
 public:
+    explicit Channel(Notification inputs={},Notification frames={})
+        :inputReady(std::move(inputs)),frameReady(std::move(frames)){}
     std::atomic<bool> closed{};
     std::atomic<Id> replaced{};
     void close(std::string message="Disconnected");
@@ -150,7 +155,7 @@ class Host {
 public:
     explicit Host(Options);
     ~Host();
-    Link open(bool admin=false);
+    Link open(bool admin=false,Notification frames={});
     Metrics metrics() const;
     unsigned seed() const {return options.seed;}
     std::string error() const;

@@ -39,26 +39,42 @@ const char *name(Verdict verdict) {
 }
 
 void Channel::close(std::string message) {
-    std::lock_guard guard(mutex);
-    if(!closed){reason=std::move(message);closed=true;}
+    {
+        std::lock_guard guard(mutex);
+        if(closed)return;
+        reason=std::move(message);closed=true;
+    }
+    if(inputReady)inputReady();
+    if(frameReady)frameReady();
 }
 std::string Channel::error() const {
     std::lock_guard guard(mutex);
     return reason;
 }
 bool Channel::send(Command command) {
-    std::lock_guard guard(mutex);
-    if(closed || pending.commands.size()>=backlog)return false;
-    pending.commands.push_back(command);
+    {
+        std::lock_guard guard(mutex);
+        if(closed || pending.commands.size()>=backlog)return false;
+        pending.commands.push_back(command);
+    }
+    if(inputReady)inputReady();
     return true;
 }
 void Channel::steer(Look value) {
-    std::lock_guard guard(mutex);
-    if(!closed && (!pending.look || pending.look->serial<value.serial))pending.look=value;
+    {
+        std::lock_guard guard(mutex);
+        if(closed || (pending.look && pending.look->serial>=value.serial))return;
+        pending.look=value;
+    }
+    if(inputReady)inputReady();
 }
 void Channel::confirm(Proof stamp) {
-    std::lock_guard guard(mutex);
-    if(!closed)pending.confirmed=stamp;
+    {
+        std::lock_guard guard(mutex);
+        if(closed)return;
+        pending.confirmed=stamp;
+    }
+    if(inputReady)inputReady();
 }
 Inputs Channel::drain(unsigned count) {
     Inputs out;
@@ -73,15 +89,18 @@ Inputs Channel::drain(unsigned count) {
     return out;
 }
 void Channel::deliver(std::shared_ptr<const Frame> value,std::span<const Receipt> results) {
-    std::lock_guard guard(mutex);
-    if(closed)return;
-    if(latest.receipts.size()+results.size()>backlog) {
-        reason="Client stopped reading results";closed=true;
-        return;
+    {
+        std::lock_guard guard(mutex);
+        if(closed)return;
+        if(latest.receipts.size()+results.size()>backlog) {
+            reason="Client stopped reading results";closed=true;
+        } else {
+            if(latest.frame)++replaced;
+            latest.frame=std::move(value);
+            latest.receipts.insert(latest.receipts.end(),results.begin(),results.end());
+        }
     }
-    if(latest.frame)++replaced;
-    latest.frame=std::move(value);
-    latest.receipts.insert(latest.receipts.end(),results.begin(),results.end());
+    if(frameReady)frameReady();
 }
 Delivery Channel::take() {
     std::lock_guard guard(mutex);
@@ -356,8 +375,8 @@ Host::~Host() {
     signal.notify_one();
     thread.join();
 }
-Link Host::open(bool admin) {
-    auto pipe=std::make_shared<Channel>();
+Link Host::open(bool admin,Notification frames) {
+    auto pipe=std::make_shared<Channel>(Notification{},std::move(frames));
     std::lock_guard guard(mutex);
     if(stopping || admissions.size()>=capacity)pipe->close(fault.empty()?"Host unavailable":fault);
     else {

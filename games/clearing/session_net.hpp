@@ -25,6 +25,7 @@ class Listener {
         std::chrono::steady_clock::time_point since=std::chrono::steady_clock::now();
     };
     net::Transport wire;
+    const Notification wake=wire.waker();
     Host &host;
     unsigned seed;
     bool delegate;
@@ -38,7 +39,8 @@ class Listener {
 public:
     Listener(Host &,std::uint16_t port=defaultPort,bool firstAdmin=false);
     ~Listener();
-    void service(unsigned timeoutMs=2);
+    // The bounded timeout also covers a lost or unavailable wake signal.
+    void service(unsigned timeoutMs=50);
     std::uint16_t port() const {return wire.port();}
     net::Stats stats() const {return wire.stats();}
     Id encodes() const {return images;}
@@ -47,7 +49,9 @@ public:
 };
 
 class Remote {
-    Link link=std::make_shared<Channel>();
+    net::Transport wire;
+    const Notification wake=wire.waker();
+    Link link=std::make_shared<Channel>(wake);
     std::thread thread;
     void run(std::uint16_t,const WorldBasis &);
 public:

@@ -57,7 +57,7 @@ int clearing::shared::runServer(int argc,char **argv) try {
     std::cout<<"Riverlands seed "<<config.seed<<" listening 127.0.0.1:"<<service.port()
              <<"  Trusted local processes only. Ctrl+C to stop."<<std::endl;
     while(!stopped) {
-        service.service(service.stats().peers?2:50);
+        service.service();
         if(auto failure=world.error();!failure.empty())throw std::runtime_error(failure);
         auto now=Clock::now();
         if(now>=report) {
@@ -65,7 +65,7 @@ int clearing::shared::runServer(int argc,char **argv) try {
             auto wire=service.stats();
             std::cout<<"tick "<<m.ticks<<" physical "<<m.physical<<" peers "<<m.population
                      <<" commands "<<m.accepted<<"/"<<m.commands<<" debt "<<m.debt<<" peak "<<m.peakDebt
-                     <<" reload_ms "<<m.reloadNs/1.e6<<" images "<<service.encodes()<<" reused "<<service.baselines()<<" rx "<<wire.bytesIn
+                     <<" reload_ms "<<m.reloadNs/1.e6<<" page_encodes "<<service.encodes()<<" reused "<<service.baselines()<<" rx "<<wire.bytesIn
                      <<" tx "<<wire.bytesOut<<" pending "<<wire.queuedBytes<<" invalid "<<service.rejected()<<std::endl;
             report=now+std::chrono::seconds(1);
         }

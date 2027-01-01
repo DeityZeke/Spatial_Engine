@@ -35,7 +35,7 @@ public:
             listener=std::make_unique<Listener>(*local,port);
             service=std::jthread([this](std::stop_token end){
                 try {
-                    while(!end.stop_requested())listener->service(listener->stats().peers?2:50);
+                    while(!end.stop_requested())listener->service();
                 } catch(const std::exception &e) {client.channel()->close(e.what());}
             });
         }
