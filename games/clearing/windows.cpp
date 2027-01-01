@@ -16,6 +16,7 @@
 #include "natural_lab.hpp"
 #include "terrain.hpp"
 #include "sun_bounds.hpp"
+#include "canopy.hpp"
 #include "forest.hpp"
 #include "harvest_view.hpp"
 #include "shared_play.hpp"
@@ -213,6 +214,7 @@ struct Game {
     Terrain::Stream terrainStream;
     bool predictTerrain{};
     bool retainSun{};
+    bool canopyBins{};
     std::unique_ptr<shared::SharedPlay> session;
     std::shared_ptr<const forest::Stand> grove;
     HarvestTool axe;
@@ -4689,14 +4691,19 @@ int play(Style style, int argc, char **argv) {
         auto shader = (dir / (session?"shared.spv":geography?"geography.spv":terrain ? "terrain.spv" : modular ? "modules.comp.spv" : yard ? "yard.comp.spv" : surfaces ? "surface.comp.spv" : inspect ? "inspection.spv" : "woodland.spv")).string();
         if(rayStudy)shader=(dir/"survey-rays.spv").string();
         preview::ScreenPass bins;
+        bool canopyBins=false;
         auto binShader=(dir/"grove_bins.spv").string();
         if(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) {
             if(auto b=std::getenv("SPATIAL_SCREEN");b && std::string_view(b)!="0") {
                 std::string_view size=b;
-                if(size!="8" && size!="16" && size!="32")
-                    throw std::invalid_argument("SPATIAL_SCREEN expects 0, 8, 16 or 32");
-                shader=(dir/(session?"shared-bins.spv":"terrain-bins.spv")).string();
-                bins={binShader.c_str(),size=="8"?8u:size=="16"?16u:32u,64,75*75};
+                if(size=="canopy") {
+                    shader=(dir/(session?"shared-canopy.spv":"terrain-canopy.spv")).string();
+                    canopyBins=true;
+                } else if(size=="8" || size=="16" || size=="32") {
+                    shader=(dir/(session?"shared-bins.spv":"terrain-bins.spv")).string();
+                    bins={binShader.c_str(),size=="8"?8u:size=="16"?16u:32u,64,75*75};
+                } else
+                    throw std::invalid_argument("SPATIAL_SCREEN expects 0, 8, 16, 32 or canopy");
             }
         }
         auto prefix=(dir/(modular?"modules":yard?"yard":"surface")).string();
@@ -4710,6 +4717,7 @@ int play(Style style, int argc, char **argv) {
         const auto predict=std::getenv("SPATIAL_STREAM");
         const auto sunlight=std::getenv("SPATIAL_SUN");
         g.retainSun=sunlight && std::string_view(sunlight)=="1";
+        g.canopyBins=canopyBins;
         g.predictTerrain=(session || route || (argc==2 && std::string_view(argv[1])=="--terrain")) &&
                          (!predict || std::string_view(predict)!="0");
         inspection::Assets assets;
@@ -4836,7 +4844,8 @@ int play(Style style, int argc, char **argv) {
         std::unique_ptr<Vulkan> backend;
         std::span<const uint32_t> fixed=assets.words;
         if(terrain)fixed={}; // F9 can switch the survey's seed and recipe.
-        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords+(g.retainSun?SunBounds::count:0):yard?g.inspection->yard->initialWords():0;
+        size_t pages=geography?1:terrain?Terrain::mapWords+Terrain::tailWords+forest::maxWords+(g.retainSun?SunBounds::count:0)+
+                            (g.canopyBins?forest::Canopy::words:0):yard?g.inspection->yard->initialWords():0;
         startup.window=startup.mark();
         if (!baseline) {
             try {

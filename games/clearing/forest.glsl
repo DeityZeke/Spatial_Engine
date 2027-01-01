@@ -255,19 +255,34 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
         int count=int(words[tileBase+1]);
         vec2 y=start.y+ray.y*vec2(t,next);
         if(count>0 && (max(y.x,y.y)<treeReal(tileBase+2) || min(y.x,y.y)>treeReal(tileBase+3)))count=0;
-#ifdef SCREEN_BINS
+#if defined(SCREEN_BINS) || defined(CANOPY_BINS)
         uint possible=~0u;
+#ifdef SCREEN_BINS
         if(!occlusion && styleFlags>=8. && count>0 && count<=32) {
             possible=masks[screenWord(gl_GlobalInvocationID.xy/binSide,tileId)];
             if(possible==0u)count=0;
         }
+#else
+        if(occlusion && styleFlags>=8. && count>0 && count<=32) {
+            // Project the source onto the same pair of axes as Canopy::build.
+            // Clamp only after projection so distant origins stay on their ray.
+            vec2 local=origin-vec2(tileId)*16.;
+            float low=treeReal(tileBase+2);
+            vec2 uv=vec2(local.y,start.y-low)+local.x*vec2(.317,.51)/.80;
+            vec2 span=vec2(16.,treeReal(tileBase+3)-low)+16.*vec2(.317,.51)/.80;
+            ivec2 slice=ivec2(clamp(8.*uv/span,vec2(0.),vec2(7.)));
+            int key=base+12*1024*1024+(styleFlags>=16.?250000:0)+tile*16;
+            possible=words[key+slice.x]&words[key+8+slice.y];
+            if(possible==0u)count=0;
+        }
+#endif
 #endif
         int offset=felled?int(words[heads+tile]):0;
         int added=offset==0?0:int(words[heads+offset]);
         if(count+added>0) {
             int first=base+int(words[tileBase]);
             [[dont_unroll]] for(int k=0;k<count+added;k++){
-#ifdef SCREEN_BINS
+#if defined(SCREEN_BINS) || defined(CANOPY_BINS)
                 if(k<count && (possible&(1u<<(k&31)))==0u)continue;
 #endif
                 int record;

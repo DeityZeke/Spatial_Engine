@@ -1,4 +1,5 @@
 #include "forest.hpp"
+#include "canopy.hpp"
 #include <cstdio>
 using namespace clearing::forest;
 namespace {
@@ -71,11 +72,53 @@ bool relief(const Library &lib) {
     }
     return cursor==w.at(sprayBase);
 }
+// Check sun-space lookup from the receiver, independently of how the
+// producer clips each model into its overlapping directory columns.
+bool parallelRays() {
+    using G=spatial::Geology;
+    G g(4000,384,G::defaultSeed,3701,true,G::Layout::riverlands);
+    formations::Landscape map(g,true,true,formations::Landscape::Recipe::wild);
+    Stand stand(map,g);
+    auto packet=stand.publish();
+    auto masks=Canopy::build(packet);
+    if(masks.size()!=Canopy::words)return false;
+    auto scalar=[&](unsigned i){return std::bit_cast<float>(packet[i]);};
+    unsigned rays=0,skipped=0;
+    for(unsigned n=0;n<stand.trees.size();++n) {
+        auto record=stand.instanceWord(n);
+        auto &tree=stand.trees[n];
+        auto &model=library().report[tree.species];
+        double r=tree.scale*std::sqrt(model.radius2);
+        for(int d=0;d<8;++d)for(int h=0;h<3;++h) {
+            double phase=d*.7853981633974483;
+            auto p=tree.p+Vec{std::cos(phase)*r,tree.scale*(.5*h*model.top-12.),std::sin(phase)*r};
+            if(std::abs(p.x)>=2000 || std::abs(p.z)>=2000)continue;
+            int x=int((p.x+2000)/16),z=int((p.z+2000)/16);
+            unsigned tile=x+250*z,head=1+4*tile;
+            auto count=packet.at(head+1);
+            if(count>32){++skipped;continue;}
+            auto first=packet.begin()+packet.at(head);
+            auto ref=std::find(first,first+count,record);
+            if(ref==first+count)return false;
+            float travel=float((n*3+d*7+h)%48);
+            float rx=float(p.x)+travel*.8f+2000-16*x;
+            float rz=float(p.z)-travel*.317f+2000-16*z;
+            float ry=float(p.y)-travel*.51f-scalar(head+2);
+            int u=std::clamp(int(8*(rz+rx*.317f/.8f)/(16+16*.317f/.8f)),0,7);
+            int v=std::clamp(int(8*(ry+rx*.51f/.8f)/(scalar(head+3)-scalar(head+2)+16*.51f/.8f)),0,7);
+            if(!(masks.at(16*tile+u)&masks.at(16*tile+8+v)&(1u<<(ref-first))))return false;
+            ++rays;
+        }
+    }
+    std::printf("Sun mask checks %u, dense column fallbacks %u\n",rays,skipped);
+    return rays>1000000;
+}
 }
 int main(){
     Library specimens(true);
     std::printf("Library words %zu\n",specimens.words.size());
     if(!relief(specimens))return 10;
+    if(!parallelRays())return 11;
     for(int i=0;i<types;++i) {
         auto s=specimens.report[i];
         std::printf("%s limbs %d sprays %d wood %d leaves %d shaped %d",names[i],s.limbs,s.sprays,s.wood,s.leaves,s.shaped);

@@ -132,7 +132,15 @@ void drawTerrain(Game &g,Vulkan &renderer) {
             std::vector<Vulkan::Write> trees{{base,data}};
             if(!g.treeLibraryUploaded)trees.push_back({base+forest::libraryOffset,forest::library().words});
             unsigned seed=land.regionSeed();
+            std::vector<forest::Word> canopy;
             if(land.riverlands()) {
+                if(g.canopyBins) {
+                    auto begin=Profiler::Clock::now();
+                    canopy=forest::Canopy::build(data);
+                    unsigned offset=forest::maxWords+(g.retainSun?SunBounds::count:0);
+                    trees.push_back({base+offset,canopy});
+                    std::cout<<"Canopy masks "<<canopy.size()*4<<" bytes, "<<Profiler::elapsed(begin)<<" ms"<<std::endl;
+                }
                 trees.push_back({base+flora::seedWord,{&seed,1}});
                 records::valid(flora::models+flora::library().size()<=forest::logStart);
                 trees.push_back({base+flora::models,flora::library()});
