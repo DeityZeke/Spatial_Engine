@@ -2417,6 +2417,13 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         game->dragging = false;
         return 0;
     case WM_LBUTTONDOWN:
+        if(game->session) {
+            RECT r{};GetClientRect(win,&r);
+            int w=std::min(r.right,r.bottom*16/9),h=w*9/16;
+            if(w && h && game->session->click(*game,
+                (GET_X_LPARAM(l)-(r.right-w)/2)*layoutWidth/w,
+                (GET_Y_LPARAM(l)-(r.bottom-h)/2)*layoutHeight/h))return 0;
+        }
         if(game->worldMap) {
             if(game->mapLayer==7) {
                 RECT r{};GetClientRect(win,&r);
@@ -3141,6 +3148,7 @@ struct Display {
 #include "rock_view.inl"
 #include "regional_map.inl"
 #include "survey_map.inl"
+#include "comparison_view.inl"
 #include "terrain_view.inl"
 #include "geography_view.inl"
 #include "pipe_view.inl"

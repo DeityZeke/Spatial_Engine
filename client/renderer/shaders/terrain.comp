@@ -657,6 +657,7 @@ float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
 #ifdef SHARED_SURVEY
 #include "instrument.glsl"
 #include "workshop.glsl"
+#include "comparison.glsl"
 #endif
 vec3 windMarks(vec3 colour,vec3 d,float hit) {
 #ifdef SHARED_SURVEY
@@ -1297,6 +1298,14 @@ void main(){
     vec2 pix=vec2(xy)+.5-vec2(960,540);
     vec3 right=normalize(cross(vec3(0,1,0),forward));
     vec3 c;
+#ifdef SHARED_SURVEY
+    if(mode==4.) {
+        vec3 d=normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y);
+        float hit=1e5;
+        c=comparisonScene(d,hit);
+        if(samples>0u)c=windMarks(c,d,hit);
+    } else
+#endif
     if(mode==3.) {
         c=rockScene(normalize(forward*974.+right*pix.x+cross(right,forward)*pix.y));
     } else if(mode==2.) {

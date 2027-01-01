@@ -1,5 +1,11 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · Off-map size comparison
+
+**0.1.2:0** on **c3/consolidation** adds the [size comparison bench](../docs/Shared_Riverlands.md#size-comparison) to both play modes. Click the upper-right button or press **0** to travel and return. Use **9** to compare the smallest four together, **1–8** for individual views, **Space** for the overview and **WASD** to walk. Requested sizes are cube edges. The fourth uses exactly 1/26 m in the recipe. This demonstration leaves the game's working scale undecided.
+
+The server owns the visit and per-player return point. The deck and samples are fixed analytical boxes with a local rendering origin. No edits, resource transfers or saved trips. Live peers need wire 6. The shared save formats are unchanged. Passed source boundaries, shared session, river workshop and pacing. Ran [play checks](../tests/SizeComparison.ps1) in embedded grid and dedicated TCP mesh sessions, reviewed [overview](../benchmarks/results/size-comparison/overview.png) and [small set](../benchmarks/results/size-comparison/small.png) captures and verified both return controls.
+
 ## 2027-01-01 · C3g common-world workshop
 
 **0.1.1:0** on **c3/consolidation**, based on e0d127e. c2a5c9b covers laboratory transaction costs. e8c6cbc installs the workshop, controls and multiplayer fix. Use the latest local log and [C3g report](../docs/Consolidation_Report.md). No merge, push or promotion. The feature counter advances the last dotted component. Tuning increments the number after the colon. Wire 5 and SRV1 v1/v2/v3 are independent of that counter.

@@ -1,6 +1,7 @@
 // Riverlands. Stackless traversal of the shared installation's local bounds
 // index. The host uses the same box extents for support and passage checks.
 uint workshopRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay) {
+    float nearClip=mode==4.?.000001:.0005;
     vec3 inv=1./mix(d,vec3(1e-7),lessThan(abs(d),vec3(1e-7)));
     uint limit=reserved>>2;
     uint found=limit;
@@ -9,12 +10,12 @@ uint workshopRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay) {
         vec3 a=(part.lo-o)*inv,b=(part.hi-o)*inv;
         vec3 entry=min(a,b),exitT=max(a,b);
         float t=max(max(entry.x,entry.y),entry.z);
-        if(t>=hit || max(t,.0005)>min(min(exitT.x,exitT.y),exitT.z)) {
+        if(t>=hit || max(t,nearClip)>min(min(exitT.x,exitT.y),exitT.z)) {
             k=part.end;
             continue;
         }
         uint i=k++;
-        if(part.end!=k || t<.0005)continue;
+        if(part.end!=k || t<nearClip)continue;
         uint material=part.colour>>24;
         if(material==6u && (watts<=0. || shadowRay))continue;
         if(shadowRay && material==10u)continue;

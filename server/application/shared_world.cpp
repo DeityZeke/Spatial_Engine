@@ -56,7 +56,8 @@ const char *name(Action action) {
                                      "Fill","Recover","Save","Load","Pause","Step","Wind",
                                      "Suspend","Resume","Visit","Experiment","Workshop","Range",
                                      "West pier","East pier","Cistern","Gather","Timber","Parcel","Sawbench",
-                                     "Ignite","Door","Damper","Sash","Dose","Valve","Cup","Decant"};
+                                     "Ignite","Door","Damper","Sash","Dose","Valve","Cup","Decant",
+                                     "Size comparison","Inspect size"};
     return unsigned(action)<std::size(actions)?actions[unsigned(action)]:"Unknown";
 }
 const char *name(Verdict verdict) {
@@ -221,6 +222,7 @@ void Authority::load() {
 
 void Authority::travel(Seat &s,Action place,int lab) {
     auto &t=*land;
+    s.departure.reset();
     s.lab=lab;
     if(place>=Action::workshop && place<=Action::cistern) {
         s.pose=workshop->approach(RiverWorkshop::Visit(unsigned(place)-unsigned(Action::workshop)));
@@ -278,6 +280,31 @@ Verdict Authority::execute(Seat &s,const Command &c) {
     if(!validAim(c.yaw,c.pitch))return invalid;
     auto &t=*land;
     Walker w{s.pose.eye,c.yaw,c.pitch};
+    if(c.action==Action::comparison || c.action==Action::inspectSize) {
+        if(c.action==Action::inspectSize) {
+            if(!s.departure || c.target>9)return invalid;
+            s.pose=SizeComparison::view(unsigned(c.target));
+        } else if(!s.departure) {
+            s.departure=Seat::Departure{w,s.lab};
+            s.lab=-1;
+            s.pose=SizeComparison::view(0);
+        } else {
+            auto back=s.departure->pose;
+            // Another player may have filled the original space while away.
+            if(t.materialAt(back.eye)!=Rock::air || workshop->blocks(back.eye,back.eye)) {
+                travel(s,Action::plot);
+                return accepted;
+            }
+            s.pose=back;
+            s.lab=s.departure->lab;
+            s.departure.reset();
+        }
+        ++s.visit;
+        s.intent={};s.expiry=0;
+        return accepted;
+    }
+    if(s.departure && c.action!=Action::visit &&
+       !(c.action>=Action::save && c.action<=Action::resume))return unavailable;
     if(c.action>=Action::workshop && c.action<=Action::cistern) {
         if(!workshop->available())return unavailable;
         travel(s,c.action);
@@ -455,7 +482,8 @@ void Authority::tick() {
         auto &i=s.intent;
         if(s.expiry>counters.ticks && (i.ahead || i.right || i.up)) {
             auto old=s.pose.eye;
-            land->move(s.pose,i.ahead,i.right,i.up,(i.fast?24.:5.)*World::step);
+            if(s.departure)SizeComparison::walk(s.pose,i.ahead,i.right,(i.fast?5.:2.4)*World::step);
+            else land->move(s.pose,i.ahead,i.right,i.up,(i.fast?24.:5.)*World::step);
             if(workshop->blocks(old,s.pose.eye))s.pose.eye=old;
             if(options.laboratories && s.lab<0) {
                 s.lab=findStation(*land,s.pose.eye,s.labOrigin);
@@ -668,6 +696,11 @@ bool Client::visit(unsigned index,Terrain &,const Walker &w) {
     if(!frame || index>=stations.size())return false;
     return submit({frame->stamp.generation,frame->self.visit,sequence+1,Action::visit,
                    w.yaw,w.pitch,{},unsigned(stations[index].id)});
+}
+bool Client::inspectSize(unsigned choice,const Walker &w) {
+    if(!frame || choice>9 || !SizeComparison::contains(frame->self.pose.eye))return false;
+    return submit({frame->stamp.generation,frame->self.visit,sequence+1,Action::inspectSize,
+                   w.yaw,w.pitch,{},choice});
 }
 bool Client::operate(int key,Terrain &,const Walker &w) {
     if(!frame || frame->station<0 || key<0 || key>127)return false;

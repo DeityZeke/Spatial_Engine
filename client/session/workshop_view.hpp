@@ -1,6 +1,7 @@
 #pragma once
 #include "preview.hpp"
 #include "river_workshop.hpp"
+#include "size_comparison.hpp"
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -46,6 +47,36 @@ class WorkshopScene {
         fixed=nodes.size();
     }
 public:
+    static const preview::TerrainInstallation &comparison() {
+        static const auto bench=[]{
+            using S=SizeComparison;
+            std::vector<RiverHearth::Part> parts;
+            auto add=[&](Box b,unsigned rgb){parts.push_back({b,rgb,0});};
+            add(S::platform,0x01263545);
+            add(S::counter,0x02334c59);
+            // Brass lip, recessed apron, hardwood stretchers and trestles.
+            for(double z:{-.252,1.24})add({{-2.85,-.035,z},{2.85,-.019,z+.014}},0x03ecb969);
+            add({{-2.80,-.21,-.20},{2.80,-.105,1.2}},0x04775138);
+            for(double x:{-2.56,-.04,2.48}) {
+                add({{x-.04,-.9,-.17},{x+.14,-.84,1.17}},0x04452c29);
+                for(double z:{-.13,1.}) {
+                    add({{x,-.84,z},{x+.10,-.21,z+.10}},0x04ba7950);
+                    add({{x-.01,-.80,z-.01},{x+.11,-.74,z+.11}},0x03cb9958);
+                }
+            }
+            add({{-2.58,-.71,.43},{2.63,-.59,.57}},0x04986541);
+            for(int i:{-1,1}) {
+                double p=i*7.87;
+                add({{-8,S::floor,p-.03},{8,S::floor+.01,p+.03}},0x037ad4ca);
+                add({{p-.03,S::floor,-8},{p+.03,S::floor+.01,8}},0x037ad4ca);
+            }
+            for(auto &b:S::blocks)add(b.box(),0x12000000|b.rgb);
+            WorkshopScene projected;
+            projected.rebuild(parts);
+            return std::move(projected.site);
+        }();
+        return bench;
+    }
     const preview::TerrainInstallation *project(const WorkshopView &v) {
         if(!v.visible)return nullptr;
         auto &r=v.hearth;

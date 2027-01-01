@@ -1,6 +1,6 @@
 # Shared Riverlands
 
-[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 5 requires matching peers. Shared save versions 1, 2 and 3 have separate checks.
+[A Simple Little World](Application_Lifecycle.md) has one authority for up to 16 players, including an in-process host. Build the game and server together. Wire protocol 6 requires matching peers. Shared save versions 1, 2 and 3 have separate checks.
 
 ## Play
 
@@ -28,6 +28,16 @@ The first connection to Server.cmd gets host controls. A listen host keeps those
 | Esc | Open the session menu. Only a private world suspends automatically. Closing a listen host ends its world. A separate server keeps running until stopped. |
 
 Nearby observers appear as floating cameras with a forward lens. Two players using the same bookmark can coincide. Move apart to see each other. The peer list covers the current 32 m horizontal tile and the eight adjacent tiles. The HUD shows total participants, local neighbours, world generation, physical step and the latest action result. The original [Terrain laboratory](../games/clearing/README.md#terrain) remains available independently with its full collection of research tools.
+
+## Size comparison
+
+Click **Visit size comparison** at the upper right or press **0**. Walk with **WASD**, hold **Shift** to move faster and drag to look around. The 16 m × 16 m deck has a one-metre grid and stops you at the edge. The eight fixed cubes share a front edge on the bench. Their side lengths are 1 mm, 8 mm, 16 mm, 1/26 m (about 38.4615 mm), 0.1 m, 0.25 m, 0.5 m and 1 m.
+
+- **Space** shows the [whole bench](../benchmarks/results/size-comparison/overview.png). Use **9** to compare the [four smallest cubes](../benchmarks/results/size-comparison/small.png) at the same scale.
+- **1–8** or the matching buttons frame one cube at a time. Each close-up changes camera distance. Walking resumes at standing height.
+- Click **Return to last position** or press **0** again. The server remembers each visitor's position and view for this trip. If the return point is occupied by terrain or workshop geometry, you return to the hillside. Replacing the world or disconnecting clears the trip.
+
+The [game recipe](../game/gameplay/size_comparison.hpp) places the deck at x = 4096 m outside the terrain. The renderer subtracts the deck origin before converting positions to single precision. The display has no stock, harvesting or save data. The [session tests](../tests/shared_session.cpp) check dimensions, movement and travel. The [Windows play test](../tests/SizeComparison.ps1) exercises the controls and captures the views. Add `-Network -Traditional` for a dedicated server and mesh client.
 
 ## River workshop
 
@@ -97,7 +107,7 @@ Tile ownership uses floor on both sides of zero. Water uses the tile containing 
 
 A TCP observation lists every included record in key order and names the previously applied serial within the same generation. A retained record can use unchanged bytes, a [checked byte delta](../network/replication/record_delta.hpp) or a full replacement. The encoder shares the current serialized record across peers and chooses the patch against each peer's own confirmed copy. The receiver checks the structure, site, cloud identities, positions and duplicates before exposing the new view. An omitted key retires immediately from presentation, even if the world is paused. Reload and reconnect clear every baseline. A malformed update ends that connection.
 
-TCP protocol 5 retains two protocol 3 shortcuts after the exact prior acknowledgement.
+TCP protocol 6 retains two protocol 3 shortcuts after the exact prior acknowledgement.
 
 - A zero camera count repeats the last complete nearby roster. The sender compares each ID, visit and pose. The receiver checks that the roster includes the current self at its reported pose and fits the population. Changes send the complete list.
 - Each endpoint may keep one serialized water record per peer, up to 64 KiB of payload, for up to 120 publication serials since the last included view. Extra command publications count too. Re-entry always supplies a checked patch or replacement. The receiver reconstructs water against the current geology before displaying it. Dropped leaf pages still require full replacement.

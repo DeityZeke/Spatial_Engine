@@ -33,13 +33,14 @@ bool samePlayer(const Player &a,const Player &b) {
 Player player(Reader &r) {
     Player p{r.wide(),r.wide(),{r.vec(),r.real(),r.real()}};
     auto v=p.pose.eye;
-    valid(p.id && p.visit && std::abs(v.x)<=2000 && std::abs(v.z)<=2000 && std::abs(v.y)<500 &&
+    valid(p.id && p.visit && ((std::abs(v.x)<=2000 && std::abs(v.z)<=2000 && std::abs(v.y)<500) ||
+          SizeComparison::contains(v)) &&
           std::abs(p.pose.pitch)<=1.571 && std::abs(p.pose.yaw)<=1.e6);
     return p;
 }
 bool flag(Reader &r){auto n=r.get();valid(n<=1);return n!=0;}
 int axis(Reader &r){auto n=r.get();valid(n<=2);return int(n)-1;}
-Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::decant));return Action(v);}
+Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::inspectSize));return Action(v);}
 
 // A quiet, distant installation adds nothing to the frame. Once stock has
 // moved, distant observers receive the checkout summary and edit revision.

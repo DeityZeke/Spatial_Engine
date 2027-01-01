@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.1 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.2 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -941,7 +941,8 @@ if(SPATIAL_CLEARING AND SPATIAL_PREVIEW)
         client/renderer/shaders/rock_view.glsl client/renderer/shaders/strata_view.glsl client/renderer/shaders/chart.glsl
         client/renderer/shaders/chisel.glsl client/renderer/shaders/pixel.glsl)
     set(shared_shader "${CMAKE_CURRENT_BINARY_DIR}/shared.spv")
-    list(APPEND terrain_sources client/renderer/shaders/instrument.glsl client/renderer/shaders/workshop.glsl)
+    list(APPEND terrain_sources client/renderer/shaders/instrument.glsl client/renderer/shaders/workshop.glsl
+        client/renderer/shaders/comparison.glsl)
     set(bin_shaders)
     # Diagnostic variants replace the colour buffer with exact work counts.
     # Keep these off the normal build and out of performance runs.

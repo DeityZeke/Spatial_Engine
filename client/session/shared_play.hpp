@@ -34,6 +34,24 @@ class SharedPlay {
     }
 public:
     Client client;
+    bool comparing() const {
+        return client.frame && SizeComparison::contains(client.frame->self.pose.eye);
+    }
+    static constexpr int linkX=795,linkY=77,linkWidth=215;
+    bool click(auto &g,int x,int y) {
+        if(!g.show || !client.frame)return false;
+        int top=comparing()?14:linkY;
+        if(x>=linkX && x<linkX+linkWidth && y>=top && y<top+28) {
+            key(g,'0');
+            return true;
+        }
+        if(comparing() && y>=528 && y<562 && x>=12 && x<1012 && (x-12)%100<96) {
+            int id=(x-12)/100;
+            key(g,id==9?VK_SPACE:'1'+id);
+            return true;
+        }
+        return false;
+    }
     const preview::TerrainInstallation *installation() {
         return client.frame ? scene.project(client.frame->workshop) : nullptr;
     }
@@ -66,6 +84,17 @@ public:
     void key(auto &g,int k) {
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
+        if(k=='0') {
+            busy=!client.act(Action::comparison,*g.terrain,g.player);
+            return;
+        }
+        if(comparing()) {
+            if(k==VK_SPACE || (k>='1' && k<='9')) {
+                busy=!client.inspectSize(k==VK_SPACE?0:unsigned(k-'0'),g.player);
+                return;
+            }
+            if(k!='P' && k!=VK_F5 && k!=VK_F9 && k!='N')return;
+        }
         if(auto &f=client.frame;f && f->station>=0 && (k<'1' || k>'9') && k!='P' && k!='N' && k!=VK_F5 && k!=VK_F9) {
             auto &s=stations.at(f->station);
             if(f->admin && (k==VK_BACK || k==VK_SPACE || (k<=127 && s.keys.find(char(k))!=std::string_view::npos)))
@@ -169,7 +198,7 @@ public:
             if(other.id==client.frame->self.id || used>=out.size())continue;
             auto &m=out[used++];
             for(int i=0;i<3;++i) {
-                m.centre[i]=float(other.pose.eye[i]);
+                m.centre[i]=float(other.pose.eye[i]-(comparing()?SizeComparison::origin[i]:0.));
                 m.normal[i]=float(other.pose.forward()[i]);
             }
             m.phase=float(other.id%2);

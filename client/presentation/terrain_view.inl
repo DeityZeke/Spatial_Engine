@@ -31,6 +31,7 @@ static size_t publishAtlas(Game &g,Vulkan &renderer,std::span<const uint32_t> at
 void drawTerrain(Game &g,Vulkan &renderer) {
     auto &t=*g.terrain;
     auto w=g.player;
+    if(g.session && g.session->comparing())return drawComparison(g,renderer);
     if(g.priorEye)w.eye=t.renderEye(*g.priorEye,w.eye,g.renderFraction);
     auto &land=t.world();
     if(g.atlasLayout!=land.layout() || g.atlasSeed!=land.regionSeed() || g.atlasOrganic!=land.organic()) {
@@ -324,7 +325,10 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         std::snprintf(s,sizeof(s),fmt,args...);
         caption(x,y,s,ink);
     };
-    if(g.session)return g.session->hud(t,line);
+    if(g.session) {
+        if(g.session->client.frame)comparisonLink(false);
+        return g.session->hud(t,line);
+    }
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
     if(g.axe.selected && g.grove && land.riverlands() && !t.section && !t.diagnostic) {
         auto &stem=g.grove->trees.at(*g.axe.selected);

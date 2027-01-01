@@ -74,6 +74,36 @@ void direct(Options config,Terrain &one,Terrain &two) {
         check(a.read() && b.read());
         check(a.client.frame->image==b.client.frame->image);
     };
+    // Measured edges, local GPU precision, real walk limits and per-seat return.
+    using S=SizeComparison;
+    constexpr double millimetres[]{1,8,16,1000./26,100,250,500,1000};
+    check(S::platform.hi.x-S::platform.lo.x==16 && S::platform.hi.z-S::platform.lo.z==16);
+    auto departure=b.w;
+    b.act(Action::comparison);step();b.expect(Action::comparison);
+    check(S::contains(b.w.eye) && !S::contains(a.w.eye) && a.client.frame->nearby->size()==1);
+    b.act(Action::restore);step();b.expect(Action::restore,Verdict::unavailable);
+    for(unsigned i=0;i<8;++i) {
+        auto box=S::blocks[i].box();
+        check(box.lo.y==S::counter.hi.y && box.lo.z==0);
+        if(i)check(box.lo.x>S::blocks[i-1].box().hi.x);
+        for(int k=0;k<3;++k) {
+            check(std::abs(1000*(box.hi[k]-box.lo[k])-millimetres[i])<1.e-9);
+            check(std::abs(1000.*(float(box.hi[k])-float(box.lo[k]))-millimetres[i])<.00025);
+        }
+        check(b.client.inspectSize(i+1,b.w));step();b.expect(Action::inspectSize);
+        check(S::contains(b.w.eye) && b.w.eye.z<0);
+    }
+    check(b.client.inspectSize(9,b.w));step();
+    b.client.move(b.w,1,0,0,true);step();
+    check(b.w.eye.y==S::standing && b.w.eye.z<=-.5);
+    for(int i=0;i<110;++i) {
+        if(i%10==0)b.client.move(b.w,0,1,0,true);
+        step();
+    }
+    check(b.w.eye.x>S::origin.x+7 && S::contains(b.w.eye));
+    b.act(Action::comparison);step();
+    check(b.w.eye==departure.eye && b.w.yaw==departure.yaw && b.w.pitch==departure.pitch);
+    check(!b.client.inspectSize(1,b.w));
     // Simultaneous strokes against a parcel have one winner.
     a.act(Action::cut);b.act(Action::cut);step();
     a.expect(Action::cut);b.expect(Action::cut,Verdict::conflict);

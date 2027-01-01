@@ -3,6 +3,7 @@
 #include "causal_schedule.hpp"
 #include "stations.hpp"
 #include "river_workshop.hpp"
+#include "size_comparison.hpp"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
@@ -16,11 +17,12 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=5,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,recipe=0x52563131;
+inline constexpr unsigned protocol=6,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,recipe=0x52563131;
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn,
     suspend,resume,visit,operate,
-    workshop,bench,leftPier,rightPier,cistern,gather,timber,stone,process,ignite,door,damper,sash,dose,valve,cup,decant
+    workshop,bench,leftPier,rightPier,cistern,gather,timber,stone,process,ignite,door,damper,sash,dose,valve,cup,decant,
+    comparison,inspectSize
 };
 enum class Verdict : unsigned {
     accepted,stale,duplicate,invalid,unavailable,conflict,denied,limited,failed
@@ -123,6 +125,8 @@ class Authority {
         int lab=-1;
         Vec labOrigin{};
         Walker pose;
+        struct Departure { Walker pose; int lab; };
+        std::optional<Departure> departure;
         Look intent;
         bool admin{};
         Proof proof;
@@ -191,6 +195,7 @@ public:
     bool apply(Terrain &,Walker &);
     void move(const Walker &,int ahead,int right,int up,bool fast);
     bool act(Action,Terrain &,const Walker &);
+    bool inspectSize(unsigned choice,const Walker &);
     bool visit(unsigned index,Terrain &,const Walker &);
     bool operate(int key,Terrain &,const Walker &);
     const Link &channel() const {return link;}
