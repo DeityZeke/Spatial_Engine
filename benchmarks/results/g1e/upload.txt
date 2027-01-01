@@ -1,0 +1,40 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Field bytes 245760 prepare ms 23.4731 mapped write ms 0.0427
+Authored scene 60602404 GPU bytes
+Plant upload bytes 1839788 mapped write ms 0.1629
+Plant upload bytes 11683900 mapped write ms 1.0428
+Plant upload bytes 38004 mapped write ms 0.0027
+Plant upload bytes 1839788 mapped write ms 0.1613
+Plant upload bytes 11683900 mapped write ms 4.1554
+Plant upload bytes 5704764 mapped write ms 1.9674
+Plant upload bytes 748 mapped write ms 0.0004
+Plant upload bytes 304972 mapped write ms 0.0266
+Plant upload bytes 5704764 mapped write ms 0.5005
+Plant upload bytes 4344892 mapped write ms 1.5017
+Plant upload bytes 5704764 mapped write ms 1.9697
+Plant upload bytes 5826904 mapped write ms 2.0085
+Plant upload bytes 5704764 mapped write ms 0.5124
+Plant upload bytes 5704764 mapped write ms 0.5039
+Plant upload bytes 5704764 mapped write ms 0.502
+Plant upload bytes 5704764 mapped write ms 0.5041
+Plant upload bytes 5704764 mapped write ms 0.5006
+Plant upload bytes 3499048 mapped write ms 1.2068
+Plant upload bytes 748 mapped write ms 0.0004
+Plant upload bytes 648396 mapped write ms 0.056
+Plant upload bytes 3499048 mapped write ms 0.3077
+Plant upload bytes 2444328 mapped write ms 0.8409
+Plant upload bytes 748 mapped write ms 0.0003
+Plant upload bytes 304972 mapped write ms 0.0263
+Plant upload bytes 2444328 mapped write ms 0.2151
+Plant upload bytes 7396 mapped write ms 0.0008
+Plant upload bytes 7396 mapped write ms 0.0018
+Plant upload bytes 4684 mapped write ms 0.0005
+Plant upload bytes 7396 mapped write ms 0.0008
+Plant upload bytes 8740 mapped write ms 0.0043
+Plant upload bytes 7140 mapped write ms 0.0031
+Plant upload bytes 7140 mapped write ms 0.0025
+Plant upload bytes 3940 mapped write ms 0.0008
+Plant upload bytes 13028 mapped write ms 0.0015
+Plant upload bytes 5704844 mapped write ms 3.9446
+Plant upload bytes 11683900 mapped write ms 4.0294
+Plant upload bytes 11683900 mapped write ms 1.0308

@@ -1,5 +1,11 @@
 # C3 implementation and qualification
 
+## G1e
+
+1 January 2027 · **0.1.10:0** · [Illustrated review and profiles](../benchmarks/results/g1e/README.md) · [Library](Asset_Library.md) · [Sculpted preview](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview)
+
+The workshop now compares three versions of each tree. The sculpted preview reuses production bark and branching, fits shared twig patches from Maker sections and reopens a package with embedded source files. The existing regional pack is byte-identical. Four new physical definitions bring the catalogue to 47. No stock grant or new plant authority. Release 257/257, engine-only 119/119 and focused Debug 19/19 passed. Campaign 01 remains open for owner review. No historical route promotions.
+
 ## G1d
 
 1 January 2027 · **0.1.9:0** · [Illustrated review](../benchmarks/results/g1d/README.md) · [Asset register](Asset_Library.md) · [Garden contract](Modular_Shared_Botanical_Geometry.md#g1d-implemented-subset)

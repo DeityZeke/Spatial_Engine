@@ -1,0 +1,7 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Field bytes 245760 prepare ms 21.9696 mapped write ms 0.0375
+Authored scene 60602404 GPU bytes
+Plant upload bytes 11683900 mapped write ms 1.0483
+Plant upload bytes 38004 mapped write ms 0.0034
+Plant upload bytes 1839788 mapped write ms 0.1606
+Plant upload bytes 11683900 mapped write ms 4.0523

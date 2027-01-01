@@ -1,5 +1,17 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+## G1e sculpted preview
+
+[Studio controls](Asset_Library.md#botanical-shelf) · [Measurements](../benchmarks/results/g1e/README.md) · [Source and packet](../game/content/sculpted.cpp) · [Tree preparation](../game/vegetation/orchard.inl)
+
+**Source.** GARDEN2 carries the tree outline selection (0 species default, 1 lobed, 2 serrate, 3 quill), five complete bounded MVX1 files encoded as hex in shelf order and the GARDEN1 planting list. Loading uses those copies even if the shelf changes. K explicitly reimports the current files. Unsupported versions, invalid profiles, malformed sources, duplicate roots and over-budget arrangements fail before replacing the current draft. F7 in production comparison saves the sculpted recipe. GARDEN1 saves the analytical control. Geometry and generator changes require version review. Structural indices are local to this reconstruction.
+
+**Composition.** Oak 133, pine 169 and birch 206 reproduce production limb and crown envelopes at local scale. Other seeds perturb the production deterministic sequence. Each woody record retains its parent, fractional socket, actual endpoints and radii. Root collars retain an offset inside the trunk. A terminal spray record stores its centre and positive extents through the two corners encoded as start and end. Twig bundles carry transformed blade attachments and are prepared separately. Periodic detail is selected spatially inside the crown volume. Its fine twigs have no unique physical connection to a specific branch. Hazel 428 uses three smaller, displaced oak leaders under one planting ID.
+
+**Preparation.** Each distinct species, seed and bare state gets a sparse field including bark relief. Each species and selected profile shares eight fitted spray patches across variants. A 40-byte woody instance references a block or the production library. Small stems and centres use the analytical hierarchy with folded, two-sided, zero-thickness display sheets clipped to the sampled widths. Bounds, appearance and occupancy remain separate. The new Studio reserve is 4,500,000 words in addition to G1d's 720,000. Twenty plantings remain the upper count. Byte limits can bind earlier. Crown caches live for the current draft. A cold change may block the editor.
+
+**Scope.** These are visual recipes and private placement. No picking of individual leaves, authored physical bonds, authoritative mass, detachment, damage migration, growth or region-wide replacement. The longer research proposal below remains prospective.
+
 ## G1d implemented subset
 
 The [garden register](Asset_Library.md#plant-recipes) and [illustrated experiment](../benchmarks/results/g1d/README.md) qualify a bounded Studio preview. The longer proposal below remains prospective.

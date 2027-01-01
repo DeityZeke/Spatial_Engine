@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · G1e
+
+**0.1.10:0** · `c3/consolidation` from `7bea449` · implementation `bff51e6` · [review, screenshots and evidence](../benchmarks/results/g1e/README.md). Two local checkpoints. No push, merge, campaign exit or permanent promotion. C3 stays at 44/232 bounded ordinary routes with zero full historical qualifications.
+
+- **Studio.cmd → Page Down → V → P** opens the [orchard](../docs/Asset_Library.md). **H** hides labels. **C** once for the stand, twice for the selection. **M** switches sculpted → production → G1d, **U** isolates, **T** for bark and a terminal spray, **P** changes the common blade profile, **K** reloads Maker parts, **J** shows structure and **I** inspects a role. **B** switches to furniture where **G** opens the original G1d sample. Both sample keys replace drafts. **F7/F8** operate separately per editor.
+- The owner identified the G1d visual regression. Preserve production branching, dense separated crowns, bark relief and lighting. The [new presentation](../docs/Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) recovers them with the production field builder and shader. Default seeds 133/169/206 match the old woody blocks and carved cells. GARDEN2 embeds the five Maker parts. The fitter samples their centre sections. Individual blade occurrences within repeated periodic patches have no persistent physical ownership. Keep GARDEN1 and the regional forest intact.
+- Two jars, a bench and cultivator bring the physical catalogue to 47. Sixteen private placements and ten plants fit the existing pad and garden. The earlier blue urn is quarter-turn symmetric with varied radial extent from faceting. The new pair separates a precise turn from deliberate rim and shoulder shaping. Never turn these preview placements into free inventory.
+- Recall stand GPU medians were 6.32 ms clear, 10.06–10.08 analytical, 9.06–9.83 production and 9.42–9.86 sculpted. Other runs differed. No general speedup claim. Cold composition took 489 ms, additional Studio reserve 18 MB. Review spray detail, small flowers and pottery with the owner. The original regional forest pack was identical. No new growth, harvest or regional rendering path.
+- Passed 257 Release, 119 engine-only, 19 focused Debug, graphical authoring and recall, all hosting modes, workshop, watermill, seven imports, historical saves and [frozen recovery verification](../benchmarks/results/g1e/snapshot.txt). [Reproduction](../tests/README.md#g1e-replay). The 117-file build-unified package is active. CMake cleaned generated targets and build-e was recycled. The Recycle Bin is nearly full. Preserve existing entries.
+
 ## 2027-01-01 · G1d
 
 **0.1.9:0** · `c3/consolidation` from `f7de457` · implementation `0e3f4cd` · [illustrated review and frame data](../benchmarks/results/g1d/README.md). No push, merge, promotion or campaign exit. Under the new brief a tiny Riverlands sample is sufficient for review. Full cottage furnishing can wait. Preserve the entrance study. C3 stays open at 44/232 ordinary paths and no full qualifications.

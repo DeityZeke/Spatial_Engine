@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## G1e replay
+
+Use a Release test build with the Maker and interactive Windows desktop. Keep graphical exercises serial. Use the same build directory throughout. Run [MakerDesktop.ps1](MakerDesktop.ps1) with `-Design 'lobed,serrate,quill,cupped,rush,porcelain,pinched,bench,cultivator' -CheckExamples` and a fresh destination. The [input driver](OrchardMaker.ps1) edits the actual models. Run [RiverMills.ps1](RiverMills.ps1) with `-Mode Studio -Objects -Orchard -Profile` to reconstruct both installed plans. Add `-Recall` for the shorter packaged comparison and repeat the framing from the porch and stand. [Studio actions](OrchardStudio.ps1) use both save modes. Run `ctest -R "vessels|orchard|botanical|material_scene"` in the build for the headless controls. [G1e evidence](../benchmarks/results/g1e/README.md).
+
 ## G1d replay
 
 Use [MakerDesktop.ps1](MakerDesktop.ps1) with `-Design 'chair,crate,mallet,caddy,shale,spire,cobble' -CheckExamples`. Then run [RiverMills.ps1](RiverMills.ps1) with `-Objects -Mode Studio -Garden -Profile`. The [driver](GardenStudio.ps1) checks saved furniture and recipes against both packaged files. Run `ctest -R "botanical|joinery"` from a test build for the headless controls. [Evidence](../benchmarks/results/g1d/README.md).

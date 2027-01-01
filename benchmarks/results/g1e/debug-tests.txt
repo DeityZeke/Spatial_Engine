@@ -1,0 +1,43 @@
+Test project ./build-e/debug
+      Start  32: material_scene
+      Start  40: mill_session
+      Start  41: material_session
+      Start  16: shared_session
+ 1/19 Test  #32: material_scene ...................   Passed    2.58 sec
+      Start  17: shared_history
+ 2/19 Test  #16: shared_session ...................   Passed   41.02 sec
+      Start  27: orchard
+ 3/19 Test  #17: shared_history ...................   Passed   40.08 sec
+      Start  28: shaping
+ 4/19 Test  #41: material_session .................   Passed   44.94 sec
+      Start  25: botanical
+ 5/19 Test  #40: mill_session .....................   Passed   52.39 sec
+      Start  19: river_mill
+ 6/19 Test  #28: shaping ..........................   Passed   13.38 sec
+      Start  29: modular_profiles
+ 7/19 Test  #25: botanical ........................   Passed   11.83 sec
+      Start  23: organic
+ 8/19 Test  #19: river_mill .......................   Passed    6.09 sec
+      Start  21: voxel_preview
+ 9/19 Test  #29: modular_profiles .................   Passed    3.69 sec
+      Start  24: joinery
+10/19 Test  #23: organic ..........................   Passed    3.05 sec
+      Start  20: voxel_mesh
+11/19 Test  #21: voxel_preview ....................   Passed    2.51 sec
+      Start  26: vessels
+12/19 Test  #24: joinery ..........................   Passed    1.62 sec
+      Start  30: voxel_components
+13/19 Test  #20: voxel_mesh .......................   Passed    1.65 sec
+      Start  22: modular_assemblies
+14/19 Test  #27: orchard ..........................   Passed   21.19 sec
+      Start  31: authored_scene
+15/19 Test  #26: vessels ..........................   Passed    1.24 sec
+      Start 125: waterwheel
+16/19 Test  #30: voxel_components .................   Passed    0.94 sec
+17/19 Test  #22: modular_assemblies ...............   Passed    0.86 sec
+18/19 Test #125: waterwheel .......................   Passed    0.44 sec
+19/19 Test  #31: authored_scene ...................   Passed    0.84 sec
+
+100% tests passed out of 19
+
+Total Test time (real) =  63.12 sec

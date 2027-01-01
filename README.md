@@ -5,6 +5,8 @@
 
 [Launch the game](Play.cmd) · [Play and settings](docs/Application_Lifecycle.md) · [Hosting](docs/Shared_Riverlands.md) · [World Laboratory](docs/C3_Migration.md#shared-stations) · [C3 report](docs/Consolidation_Report.md)
 
+[G1e sculpted planting and pottery](docs/Asset_Library.md) · [Visual review and frame measurements](benchmarks/results/g1e/README.md) · Open **Studio.cmd → PgDn → V → P**. Press **C** for the stand, **M** to compare tree treatments and **U** to isolate the selection.
+
 [G1d asset and plant library](docs/Asset_Library.md) · [Visual review and costs](benchmarks/results/g1d/README.md) · Open Studio.cmd and use **PgDn → V → G**. Press **C** for camera views, **Tab** to select and **+/−** for another seed.
 
 [G1c porch, garden and lighting](benchmarks/results/g1c/README.md) · [Shape a vessel](docs/Make_Voxel_Object.md#profiles-and-material-detail) · Open Studio.cmd and press **PgDn → V**. Use **C** for the camera, **J** for the candle, **L** for dusk and **F2** for [detail](docs/Material_Appearance.md).
@@ -42,7 +44,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.9:0** after **0.1.8:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.10:0** after **0.1.9:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

@@ -1,5 +1,9 @@
 # Shared material appearance
 
+## G1e botanical appearance
+
+[Prepared crowns](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) reuse the production bark carving, birch markings, foliage tints, ambient fill, transmission, haze and shadow traversal. Colour noise follows the placement frame in metres. F2 Uniform removes bark and blade colour variation while preserving relief and light. F2's other shared sampling styles apply to the small plants and ordinary objects. Petals and blades inherit plant colours with local variation and a simplified two-sided sun response. They have no separate shadow pass. The shelf supplies geometry, independently of paint. [Visual controls](../benchmarks/results/g1e/README.md)
+
 ## Per-paint mapping in G1d
 
 A shared base field can now have a `paints1` array of 24 unsigned field settings in paint order 1–24. Zero inherits the base. Nonzero entries require an existing palette slot, the same version 1 validation and a shared base. Legacy files emit no array. See [Maker controls](Make_Voxel_Object.md) and [mixed components](Asset_Library.md). The recipe changes presentation only. Registered bytes still participate in compatibility checks. A 25-word table including the unused empty slot precedes each GPU inspection image. The selected paint resolves family, intensity, repeat and axis. An F2 comparison can override its sampling style. The original and uniform paths bypass the table.

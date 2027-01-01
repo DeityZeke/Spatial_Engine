@@ -1,0 +1,107 @@
+Info: Saved as "wheel.blend"
+Info: File exported successfully
+
+FBX export starting... '.\\build-e\\import witness 3929d153-fd93-4cfd-bb22-1839f2c0d1e2\\wheel.fbx'
+export finished in 0.0170 sec.
+INFO Draco mesh compression is available, use library at HOME\AppData\Local\SpatialEngine\tools\blender-5.1.2-windows-x64\5.1\scripts\addons_core\io_scene_gltf2\extern_draco.dll
+17:38:45 | INFO: Starting glTF 2.0 export
+17:38:45 | INFO: Extracting primitive: Torus
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Torus.001
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Torus.002
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.001
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.002
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.003
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.004
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.005
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Finished glTF 2.0 export in 0.031020164489746094 s
+
+17:38:45 | INFO: Starting glTF 2.0 export
+17:38:45 | INFO: Extracting primitive: Torus
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Torus.001
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Torus.002
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.001
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.002
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.003
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.004
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Extracting primitive: Cube.005
+17:38:45 | INFO: Primitives created: 1
+17:38:45 | INFO: Finished glTF 2.0 export in 0.019492626190185547 s
+
+Info: File exported successfully
+Info: File exported successfully
+Blender 5.1.2 (hash ec6e62d40fa9 built 2026-05-19 01:37:34)
+Writing to .\build-e\import witness 3929d153-fd93-4cfd-bb22-1839f2c0d1e2\wheel.obj
+OBJ export of 'wheel.obj' took 8.72 ms
+PLY export of 'wheel.ply' took 0.76 ms
+Timer 'STL Export' took 1.38 ms
+
+Blender quit
+
+
+format         : obj
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : fbx
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82547
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : cbe9214e259b1d32793ff2009eebb3ff20640204e57bba3ff8a361b0b89954b4
+
+format         : blend
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : glb
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : gltf
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : ply
+cells          : 38444
+chunks         : 72
+mvxBytes       : 45953
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : 5447f996011e434980e918a22adaa7956eff74fb6583c372160906ce3d696955
+
+format         : stl
+cells          : 38444
+chunks         : 72
+mvxBytes       : 45953
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : 5447f996011e434980e918a22adaa7956eff74fb6583c372160906ce3d696955

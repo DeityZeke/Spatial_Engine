@@ -1,0 +1,13 @@
+lobed cells 356 volume 292 mL 17.4046 groups 1 finish 0 mm 125 7.8125 62.5
+serrate cells 244 volume 197 mL 11.7421 groups 1 finish 0 mm 93.75 7.8125 46.875
+quill cells 148 volume 109 mL 6.49691 groups 1 finish 0 mm 101.562 7.8125 15.625
+cupped cells 150 volume 130.5 mL 7.77841 groups 1 finish 0 mm 78.125 7.8125 39.0625
+rush cells 258 volume 222.5 mL 13.262 groups 1 finish 0 mm 140.625 7.8125 23.4375
+bench cells 51608 volume 51548 mL 24580 groups 1 finish 0 mm 1031.25 445.312 343.75
+cultivator cells 1536 volume 1402 mL 668.526 groups 1 finish 0 mm 140.625 390.625 70.3125
+urn cells 5344 volume 3809.33 mL 1816.43 groups 1 finish 0 mm 234.375 179.688 234.375
+rays 5376 base cells 2 wall min 2.12143 rotation error cells 1.06581e-14 belly range cells 12.7286..15.1083
+porcelain cells 7668 volume 6040.67 mL 2880.41 groups 1 finish 616 mm 250 195.312 250
+rays 5888 base cells 2 wall min 2.12143 rotation error cells 7.10543e-15 belly range cells 15.5571..16.7587
+pinched cells 7632 volume 6012.17 mL 2866.82 groups 1 finish 0 mm 257.812 195.312 250
+rays 5888 base cells 2 wall min 2.12143 rotation error cells 1.68465 belly range cells 15.5571..17.0999

@@ -1,0 +1,19 @@
+kit read/section ms 1.278
+lobed bytes 2217 widths 0.250062 0.3125 0.375 0.4375 0.5 0.5625 0.25 0.25 0.75 0.8125 0.875 0.9375 0.5 0.5 1 1 1 1 0.5 0.5 0.8125 0.75 0.6875 0.625 0.25 0.25 0.4375 0.375 0.3125 0.25 0.1875 0.125 0.0625625
+serrate bytes 1887 widths 0.333417 0.395833 0.458333 0.520833 0.583333 0.645833 0.708333 0.770833 0.666667 0.666667 0.958333 1 1 1 0.666667 1 1 1 0.958333 0.666667 0.833333 0.770833 0.708333 0.645833 0.583333 0.520833 0.458333 0.395833 0.333333 0.270833 0.208333 0.145833 0.0834167
+quill bytes 1527 widths 0.50025 0.703125 0.90625 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.859375 0.65625 0.453125 0.25025
+cupped bytes 1719 widths 0.2001 0.2625 0.325 0.3875 0.45 0.5125 0.575 0.6375 0.7 0.7625 0.825 0.8875 0.95 1 1 1 1 1 0.975 0.9125 0.85 0.7875 0.725 0.6625 0.6 0.5375 0.475 0.4125 0.35 0.2875 0.225 0.1625 0.1001
+rush bytes 1670 widths 0.3335 0.520833 0.708333 0.895833 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0.916667 0.729167 0.541667 0.354167 0.166833
+small B 37100 components 481 nodes 185
+draft ms 489.285 bytes 11646800 capacity bytes 20714336 package bytes 18336 trees 3 banks 3
+Oak nominal m height 10.0625 crown X 8.125 crown Y 6.5 leader base diameter 1.65 leaders roots limbs twigs buds 13 22 50 720 720 cells wood leaf 56834 133035 hierarchy B 122000 prepared B 5177680 relief B 2457840 field scratch B 51609600 ms source field pack relief 2.9433 39.9462 6.2153 128.866
+Pine nominal m height 12.4375 crown X 6.625 crown Y 10.3125 leader base diameter 1.24313 leaders roots limbs twigs buds 29 22 144 576 576 cells wood leaf 31108 139825 hierarchy B 107760 prepared B 2971964 relief B 991452 field scratch B 51609600 ms source field pack relief 2.4404 37.4954 5.9385 87.1785
+Birch nominal m height 12.8125 crown X 5.5 crown Y 8.9375 leader base diameter 0.75875 leaders roots limbs twigs buds 13 22 50 720 720 cells wood leaf 20649 82375 hierarchy B 122000 prepared B 1917244 relief B 383196 field scratch B 51609600 ms source field pack relief 2.776 27.5547 6.0112 44.7424
+lobed twigs 64 blades 375 pruned 9 mean mm length width 85.1192 51.4393 records B 45656 prepared B 526336 ms 29.141
+quill twigs 64 blades 1037 pruned 51 mean mm length width 96.4163 8.36129 records B 114504 prepared B 526336 ms 40.4561
+serrate twigs 64 blades 370 pruned 14 mean mm length width 68.1988 41.9552 records B 45136 prepared B 526336 ms 22.1405
+oak 1 trees 1 banks 1 bytes 5704720 cached compose ms 1.4132
+oak 10 trees 1 banks 1 bytes 5705080 cached compose ms 1.2438
+oak 20 trees 1 banks 1 bytes 5705480 cached compose ms 1.1743
+oak 2 trees 2 banks 1 bytes 11004580 cached compose ms 187.148
+Orchard checks passed

@@ -1,0 +1,519 @@
+Test project ./build-e
+        Start   1: source_boundaries
+        Start   2: sx_address
+        Start   3: sx_ray
+        Start   4: sx_bits
+        Start   5: sx_evidence
+        Start   6: forest
+  1/257 Test   #2: sx_address .......................   Passed    0.16 sec
+  2/257 Test   #4: sx_bits ..........................   Passed    0.09 sec
+        Start   7: forest_pack
+        Start   8: land_skin
+  3/257 Test   #1: source_boundaries ................   Passed    0.25 sec
+        Start   9: ground_cover
+  4/257 Test   #3: sx_ray ...........................   Passed    0.34 sec
+        Start  10: harvest
+  5/257 Test   #5: sx_evidence ......................   Passed    1.31 sec
+        Start  11: harvest_view
+  6/257 Test   #7: forest_pack ......................   Passed    2.18 sec
+        Start  12: log_packet
+  7/257 Test  #11: harvest_view .....................   Passed    2.99 sec
+        Start  13: timber_contact
+  8/257 Test   #9: ground_cover .....................   Passed    4.60 sec
+        Start  14: litter_view
+  9/257 Test  #14: litter_view ......................   Passed    0.10 sec
+        Start  15: leaf_fall
+ 10/257 Test  #12: log_packet .......................   Passed    2.83 sec
+        Start  16: world_image
+ 11/257 Test   #8: land_skin ........................   Passed    5.22 sec
+        Start  17: shared_session
+ 12/257 Test   #6: forest ...........................   Passed    6.64 sec
+        Start  18: shared_history
+ 13/257 Test  #16: world_image ......................   Passed    3.99 sec
+        Start  19: river_hearth
+ 14/257 Test  #13: timber_contact ...................   Passed    6.08 sec
+        Start  20: river_mill
+ 15/257 Test  #20: river_mill .......................   Passed    1.17 sec
+        Start  21: voxel_mesh
+ 16/257 Test  #21: voxel_mesh .......................   Passed    0.13 sec
+        Start  22: voxel_preview
+ 17/257 Test  #22: voxel_preview ....................   Passed    0.20 sec
+        Start  23: modular_assemblies
+ 18/257 Test  #23: modular_assemblies ...............   Passed    0.06 sec
+        Start  24: organic
+ 19/257 Test  #19: river_hearth .....................   Passed    2.96 sec
+        Start  25: joinery
+ 20/257 Test  #25: joinery ..........................   Passed    0.09 sec
+        Start  26: botanical
+ 21/257 Test  #24: organic ..........................   Passed    0.17 sec
+        Start  27: vessels
+ 22/257 Test  #27: vessels ..........................   Passed    0.06 sec
+        Start  28: orchard
+ 23/257 Test  #26: botanical ........................   Passed    1.95 sec
+        Start  29: shaping
+ 24/257 Test  #29: shaping ..........................   Passed    0.55 sec
+        Start  30: modular_profiles
+ 25/257 Test  #30: modular_profiles .................   Passed    0.43 sec
+        Start  31: voxel_components
+ 26/257 Test  #31: voxel_components .................   Passed    0.14 sec
+        Start  32: authored_scene
+ 27/257 Test  #32: authored_scene ...................   Passed    0.07 sec
+        Start  33: material_scene
+ 28/257 Test  #18: shared_history ...................   Passed    8.82 sec
+        Start  34: shared_stations
+ 29/257 Test  #33: material_scene ...................   Passed    0.51 sec
+        Start  35: replay_station
+ 30/257 Test  #28: orchard ..........................   Passed    3.83 sec
+        Start  36: land_sites
+ 31/257 Test  #17: shared_session ...................   Passed   10.90 sec
+        Start  37: geometry_sites
+ 32/257 Test  #36: land_sites .......................   Passed    0.70 sec
+        Start  38: air_drive_sites
+ 33/257 Test  #38: air_drive_sites ..................   Passed    0.94 sec
+        Start  39: station_sound
+ 34/257 Test  #39: station_sound ....................   Passed    1.13 sec
+        Start  40: river_workshop
+ 35/257 Test  #35: replay_station ...................   Passed    3.20 sec
+        Start  41: mill_session
+ 36/257 Test  #37: geometry_sites ...................   Passed    2.94 sec
+        Start  42: material_session
+ 37/257 Test  #10: harvest ..........................   Passed   22.78 sec
+        Start  43: lab_transactions
+ 38/257 Test  #15: leaf_fall ........................   Passed   18.82 sec
+        Start  44: forest_silhouettes
+ 39/257 Test  #44: forest_silhouettes ...............   Passed    2.78 sec
+        Start  45: forest_sprays
+ 40/257 Test  #43: lab_transactions .................   Passed    4.78 sec
+ 41/257 Test  #45: forest_sprays ....................   Passed    1.36 sec
+        Start  46: sx_pick
+        Start  47: causal_schedule
+ 42/257 Test  #47: causal_schedule ..................   Passed    0.05 sec
+        Start  48: record_delta
+ 43/257 Test  #48: record_delta .....................   Passed    0.07 sec
+        Start  49: peer_transport
+ 44/257 Test  #46: sx_pick ..........................   Passed    0.65 sec
+        Start  50: shaft_network
+ 45/257 Test  #50: shaft_network ....................   Passed    0.03 sec
+        Start  51: rigid_body
+ 46/257 Test  #51: rigid_body .......................   Passed    0.03 sec
+        Start  52: impact
+ 47/257 Test  #52: impact ...........................   Passed    0.02 sec
+        Start  53: settling
+ 48/257 Test  #53: settling .........................   Passed    0.02 sec
+        Start  54: spatial_contact
+ 49/257 Test  #54: spatial_contact ..................   Passed    0.03 sec
+        Start  55: local_support
+ 50/257 Test  #49: peer_transport ...................   Passed    0.68 sec
+        Start  56: finite
+ 51/257 Test  #55: local_support ....................   Passed    0.05 sec
+        Start  57: rolling
+ 52/257 Test  #56: finite ...........................   Passed    0.05 sec
+        Start  58: moving_material
+ 53/257 Test  #57: rolling ..........................   Passed    0.05 sec
+        Start  59: basin_channel
+ 54/257 Test  #58: moving_material ..................   Passed    0.05 sec
+        Start  60: drift_log
+ 55/257 Test  #59: basin_channel ....................   Passed    0.09 sec
+        Start  61: activation
+ 56/257 Test  #61: activation .......................   Passed    0.14 sec
+        Start  62: geology
+ 57/257 Test  #60: drift_log ........................   Passed    0.29 sec
+        Start  63: strata
+ 58/257 Test  #63: strata ...........................   Passed    0.19 sec
+        Start  64: rock_beds
+ 59/257 Test  #62: geology ..........................   Passed    0.31 sec
+        Start  65: passage
+ 60/257 Test  #64: rock_beds ........................   Passed    0.05 sec
+        Start  66: space_poly
+ 61/257 Test  #66: space_poly .......................   Passed    0.02 sec
+        Start  67: space_graph
+ 62/257 Test  #67: space_graph ......................   Passed    0.05 sec
+        Start  68: opening
+ 63/257 Test  #65: passage ..........................   Passed    0.37 sec
+        Start  69: basin_quality
+ 64/257 Test  #69: basin_quality ....................   Passed    0.32 sec
+        Start  70: inclined
+ 65/257 Test  #70: inclined .........................   Passed    0.04 sec
+        Start  71: ridge
+ 66/257 Test  #71: ridge ............................   Passed    0.10 sec
+        Start  72: stations
+ 67/257 Test  #72: stations .........................   Passed    0.04 sec
+        Start  73: folds
+ 68/257 Test  #73: folds ............................   Passed    0.04 sec
+        Start  74: profiles
+ 69/257 Test  #42: material_session .................   Passed   11.33 sec
+        Start  75: stack_fit
+ 70/257 Test  #74: profiles .........................   Passed    0.12 sec
+        Start  76: strata_cell
+ 71/257 Test  #76: strata_cell ......................   Passed    0.03 sec
+        Start  77: union_cuts
+ 72/257 Test  #75: stack_fit ........................   Passed    0.10 sec
+        Start  78: strata_band
+ 73/257 Test  #78: strata_band ......................   Passed    0.03 sec
+        Start  79: wedge_cuts
+ 74/257 Test  #77: union_cuts .......................   Passed    0.29 sec
+        Start  80: strata_space
+ 75/257 Test  #79: wedge_cuts .......................   Passed    0.42 sec
+        Start  81: space_read
+ 76/257 Test  #80: strata_space .....................   Passed    0.22 sec
+        Start  82: reachable
+ 77/257 Test  #81: space_read .......................   Passed    0.23 sec
+        Start  83: space_flow
+ 78/257 Test  #82: reachable ........................   Passed    0.25 sec
+        Start  84: chamber_water
+ 79/257 Test  #83: space_flow .......................   Passed    0.13 sec
+        Start  85: landscape
+ 80/257 Test  #84: chamber_water ....................   Passed    0.15 sec
+        Start  86: lakes
+ 81/257 Test  #41: mill_session .....................   Passed   12.84 sec
+        Start  87: dry_fork
+ 82/257 Test  #86: lakes ............................   Passed    0.67 sec
+        Start  88: territories
+ 83/257 Test  #85: landscape ........................   Passed    0.80 sec
+        Start  89: delta
+ 84/257 Test  #68: opening ..........................   Passed    2.93 sec
+        Start  90: watershed
+ 85/257 Test  #88: territories ......................   Passed    0.45 sec
+        Start  91: landforms
+ 86/257 Test  #87: dry_fork .........................   Passed    1.11 sec
+        Start  92: soft_beds
+ 87/257 Test  #92: soft_beds ........................   Passed    0.03 sec
+        Start  93: uplift_beds
+ 88/257 Test  #93: uplift_beds ......................   Passed    0.37 sec
+        Start  94: frozen_beds
+ 89/257 Test  #89: delta ............................   Passed    1.64 sec
+        Start  95: hollow_beds
+ 90/257 Test  #40: river_workshop ...................   Passed   15.32 sec
+        Start  96: crown_water
+ 91/257 Test  #91: landforms ........................   Passed    1.83 sec
+        Start  97: gallery_air
+ 92/257 Test  #95: hollow_beds ......................   Passed    0.74 sec
+        Start  98: watershed_allocation
+ 93/257 Test  #94: frozen_beds ......................   Passed    1.27 sec
+        Start  99: terrain_water
+ 94/257 Test  #98: watershed_allocation .............   Passed    0.11 sec
+        Start 100: twin_pools
+ 95/257 Test  #99: terrain_water ....................   Passed    0.17 sec
+        Start 101: pacing
+ 96/257 Test #100: twin_pools .......................   Passed    0.18 sec
+        Start 102: terrain_air
+ 97/257 Test #101: pacing ...........................   Passed    0.07 sec
+        Start 103: rock_site
+ 98/257 Test #102: terrain_air ......................   Passed    0.23 sec
+        Start 104: reach
+ 99/257 Test #103: rock_site ........................   Passed    0.44 sec
+        Start 105: sculpt
+100/257 Test  #96: crown_water ......................   Passed    1.58 sec
+        Start 106: cap_water
+101/257 Test #106: cap_water ........................   Passed    0.05 sec
+        Start 107: mutable_stock
+102/257 Test  #97: gallery_air ......................   Passed    1.33 sec
+        Start 108: terrain_boundary
+103/257 Test #108: terrain_boundary .................   Passed    0.04 sec
+        Start 109: terrain_storage
+104/257 Test #107: mutable_stock ....................   Passed    0.14 sec
+        Start 110: observation
+105/257 Test #110: observation ......................   Passed    0.20 sec
+        Start 111: natural_water
+106/257 Test #109: terrain_storage ..................   Passed    0.30 sec
+        Start 112: channel
+107/257 Test #112: channel ..........................   Passed    0.08 sec
+        Start 113: buoyancy
+108/257 Test #111: natural_water ....................   Passed    0.20 sec
+        Start 114: compound_mass
+109/257 Test #114: compound_mass ....................   Passed    0.02 sec
+        Start 115: governor
+110/257 Test #113: buoyancy .........................   Passed    0.17 sec
+        Start 116: calendar
+111/257 Test #115: governor .........................   Passed    0.09 sec
+        Start 117: lever
+112/257 Test #117: lever ............................   Passed    0.04 sec
+        Start 118: basin_spill
+113/257 Test #116: calendar .........................   Passed    0.12 sec
+        Start 119: water_line
+114/257 Test  #34: shared_stations ..................   Passed   21.25 sec
+115/257 Test #118: basin_spill ......................   Passed    0.06 sec
+        Start 120: traction
+        Start 121: spill
+116/257 Test #119: water_line .......................   Passed    0.09 sec
+117/257 Test #120: traction .........................   Passed    0.05 sec
+        Start 122: block_motion
+        Start 123: settled_basin
+118/257 Test #121: spill ............................   Passed    0.08 sec
+119/257 Test #105: sculpt ...........................   Passed    1.32 sec
+120/257 Test #122: block_motion .....................   Passed    0.04 sec
+        Start 124: bearing_pair
+        Start 125: sluice
+        Start 126: waterwheel
+121/257 Test #123: settled_basin ....................   Passed    0.11 sec
+122/257 Test #124: bearing_pair .....................   Passed    0.08 sec
+123/257 Test #125: sluice ...........................   Passed    0.05 sec
+        Start 127: cylinder_contact
+        Start 128: gear_train
+        Start 129: tooth_contact
+124/257 Test #126: waterwheel .......................   Passed    0.11 sec
+125/257 Test #127: cylinder_contact .................   Passed    0.08 sec
+        Start 130: gears
+        Start 131: mechanics
+126/257 Test #130: gears ............................   Passed    0.05 sec
+        Start 132: regions
+127/257 Test #131: mechanics ........................   Passed    0.05 sec
+        Start 133: lighting
+128/257 Test #132: regions ..........................   Passed    0.08 sec
+        Start 134: population
+129/257 Test #133: lighting .........................   Passed    0.07 sec
+        Start 135: foundation
+130/257 Test #135: foundation .......................   Passed    0.03 sec
+        Start 136: domains
+131/257 Test #136: domains ..........................   Passed    0.06 sec
+        Start 137: changes
+132/257 Test #134: population .......................   Passed    0.17 sec
+        Start 138: environment
+133/257 Test #137: changes ..........................   Passed    0.05 sec
+        Start 139: summaries
+134/257 Test #138: environment ......................   Passed    0.09 sec
+        Start 140: air_field
+135/257 Test #139: summaries ........................   Passed    0.09 sec
+        Start 141: condensed
+136/257 Test #128: gear_train .......................   Passed    0.59 sec
+        Start 142: independent_smoke
+137/257 Test #141: condensed ........................   Passed    0.43 sec
+        Start 143: combustion_checkpoint
+138/257 Test  #90: watershed ........................   Passed    5.52 sec
+        Start 144: shelter
+139/257 Test #142: independent_smoke ................   Passed    0.65 sec
+        Start 145: lining
+140/257 Test #143: combustion_checkpoint ............   Passed    0.58 sec
+        Start 146: combustion_air
+141/257 Test #104: reach ............................   Passed    3.66 sec
+        Start 147: movement
+142/257 Test #144: shelter ..........................   Passed    0.97 sec
+        Start 148: drift_air
+143/257 Test #148: drift_air ........................   Passed    0.04 sec
+        Start 149: shared_air
+144/257 Test #147: movement .........................   Passed    0.12 sec
+        Start 150: thermal_flow
+145/257 Test #150: thermal_flow .....................   Passed    0.61 sec
+        Start 151: implicit_flow
+146/257 Test #129: tooth_contact ....................   Passed    2.88 sec
+        Start 152: regional_pressure
+147/257 Test #151: implicit_flow ....................   Passed    0.22 sec
+        Start 153: pressure_reuse
+148/257 Test #153: pressure_reuse ...................   Passed    0.10 sec
+        Start 154: air_material
+149/257 Test #154: air_material .....................   Passed    0.11 sec
+        Start 155: cabin_air
+150/257 Test #152: regional_pressure ................   Passed    0.85 sec
+        Start 156: regional_air
+151/257 Test #149: shared_air .......................   Passed    1.91 sec
+        Start 157: thermal
+152/257 Test #157: thermal ..........................   Passed    0.80 sec
+        Start 158: transfer
+153/257 Test #156: regional_air .....................   Passed    1.19 sec
+        Start 159: fragments
+154/257 Test #159: fragments ........................   Passed    0.28 sec
+        Start 160: checkpoint
+155/257 Test #158: transfer .........................   Passed    0.57 sec
+        Start 161: sluice_lab
+156/257 Test #161: sluice_lab .......................   Passed    0.09 sec
+        Start 162: wheel_lab
+157/257 Test #162: wheel_lab ........................   Passed    0.25 sec
+        Start 163: mill_phase
+158/257 Test #163: mill_phase .......................   Passed    0.68 sec
+        Start 164: mill_retention
+159/257 Test #160: checkpoint .......................   Passed    1.42 sec
+        Start 165: lever_lab
+160/257 Test #165: lever_lab ........................   Passed    0.07 sec
+        Start 166: pipe_lab
+161/257 Test #166: pipe_lab .........................   Passed    0.04 sec
+        Start 167: spill_lab
+162/257 Test #145: lining ...........................   Passed    5.88 sec
+        Start 168: traction_lab
+163/257 Test #168: traction_lab .....................   Passed    0.04 sec
+        Start 169: impact_lab
+164/257 Test #167: spill_lab ........................   Passed    0.38 sec
+        Start 170: natural_lab
+165/257 Test #155: cabin_air ........................   Passed    4.30 sec
+        Start 171: terrain_view
+166/257 Test #170: natural_lab ......................   Passed    0.38 sec
+        Start 172: chisel
+167/257 Test #164: mill_retention ...................   Passed    1.66 sec
+        Start 173: chamber_replay
+168/257 Test #173: chamber_replay ...................   Passed    0.43 sec
+        Start 174: wet_replay
+169/257 Test #172: chisel ...........................   Passed    1.10 sec
+        Start 175: range_replay
+170/257 Test #140: air_field ........................   Passed    8.38 sec
+        Start 176: survey_commit
+171/257 Test #174: wet_replay .......................   Passed    0.73 sec
+        Start 177: fork_replay
+172/257 Test #169: impact_lab .......................   Passed    2.16 sec
+        Start 178: terrain_corners
+173/257 Test #178: terrain_corners ..................   Passed    0.54 sec
+        Start 179: delta_replay
+174/257 Test #176: survey_commit ....................   Passed    1.73 sec
+        Start 180: world_replay
+175/257 Test #177: fork_replay ......................   Passed    1.71 sec
+        Start 181: watershed_replay
+176/257 Test #175: range_replay .....................   Passed    2.34 sec
+        Start 182: crown_replay
+177/257 Test #179: delta_replay .....................   Passed    1.89 sec
+        Start 183: riverlands
+178/257 Test #180: world_replay .....................   Passed    1.33 sec
+        Start 184: gallery_replay
+179/257 Test #171: terrain_view .....................   Passed    4.78 sec
+        Start 185: land_replay
+180/257 Test #181: watershed_replay .................   Passed    1.68 sec
+        Start 186: pocket_replay
+181/257 Test #185: land_replay ......................   Passed    1.18 sec
+        Start 187: habitat_replay
+182/257 Test #182: crown_replay .....................   Passed    2.85 sec
+        Start 188: seam_replay
+183/257 Test #186: pocket_replay ....................   Passed    1.22 sec
+        Start 189: ridge_control_replay
+184/257 Test #184: gallery_replay ...................   Passed    2.15 sec
+        Start 190: outcrop_replay
+185/257 Test #188: seam_replay ......................   Passed    0.94 sec
+        Start 191: basin_replay
+186/257 Test #189: ridge_control_replay .............   Passed    1.27 sec
+        Start 192: evidence_replay
+187/257 Test #146: combustion_air ...................   Passed   14.12 sec
+        Start 193: stand_replay
+188/257 Test #191: basin_replay .....................   Passed    0.83 sec
+        Start 194: address_replay
+189/257 Test #192: evidence_replay ..................   Passed    0.52 sec
+        Start 195: core_replay
+190/257 Test #195: core_replay ......................   Passed    0.83 sec
+        Start 196: survey_ridge
+191/257 Test #190: outcrop_replay ...................   Passed    2.70 sec
+        Start 197: stove_replay
+192/257 Test #196: survey_ridge .....................   Passed    0.87 sec
+        Start 198: discovery_replay
+193/257 Test #197: stove_replay .....................   Passed    1.00 sec
+        Start 199: time_replay
+194/257 Test #198: discovery_replay .................   Passed    0.53 sec
+        Start 200: supply_replay
+195/257 Test #200: supply_replay ....................   Passed    0.52 sec
+        Start 201: aperture_replay
+196/257 Test #194: address_replay ...................   Passed    2.92 sec
+        Start 202: cabin_transfer
+197/257 Test #201: aperture_replay ..................   Passed    0.68 sec
+        Start 203: hot_seam
+198/257 Test #193: stand_replay .....................   Passed    3.64 sec
+        Start 204: stove_surface
+199/257 Test #204: stove_surface ....................   Passed    0.64 sec
+        Start 205: shaped_cut
+200/257 Test #203: hot_seam .........................   Passed    1.18 sec
+        Start 206: workshop_replay
+201/257 Test #202: cabin_transfer ...................   Passed    2.09 sec
+        Start 207: receipt_replay
+202/257 Test #183: riverlands .......................   Passed    9.28 sec
+        Start 208: weigh_replay
+203/257 Test #205: shaped_cut .......................   Passed    1.26 sec
+        Start 209: heat_replay
+204/257 Test #209: heat_replay ......................   Passed    0.43 sec
+        Start 210: hearth_replay
+205/257 Test #199: time_replay ......................   Passed    4.39 sec
+        Start 211: smoke_replay
+206/257 Test #208: weigh_replay .....................   Passed    1.16 sec
+        Start 212: audio_replay
+207/257 Test #206: workshop_replay ..................   Passed    1.83 sec
+        Start 213: plume_replay
+208/257 Test #210: hearth_replay ....................   Passed    0.66 sec
+        Start 214: burn_replay
+209/257 Test #214: burn_replay ......................   Passed    0.75 sec
+        Start 215: valley_replay
+210/257 Test #211: smoke_replay .....................   Passed    1.76 sec
+        Start 216: panel_replay
+211/257 Test #207: receipt_replay ...................   Passed    3.33 sec
+        Start 217: water_replay
+212/257 Test #212: audio_replay .....................   Passed    2.21 sec
+        Start 218: hydro_replay
+213/257 Test #218: hydro_replay .....................   Passed    0.34 sec
+        Start 219: reach_replay
+214/257 Test #213: plume_replay .....................   Passed    2.76 sec
+        Start 220: limestone_replay
+215/257 Test #219: reach_replay .....................   Passed    0.40 sec
+        Start 221: participant_replay
+216/257 Test #215: valley_replay ....................   Passed    2.16 sec
+        Start 222: pitch_replay
+217/257 Test #187: habitat_replay ...................   Passed   11.91 sec
+        Start 223: gate_replay
+218/257 Test #223: gate_replay ......................   Passed    0.35 sec
+        Start 224: rig_replay
+219/257 Test #222: pitch_replay .....................   Passed    0.69 sec
+        Start 225: draft_replay
+220/257 Test #216: panel_replay .....................   Passed    2.15 sec
+        Start 226: support_replay
+221/257 Test #220: limestone_replay .................   Passed    1.17 sec
+        Start 227: gear_replay
+222/257 Test #221: participant_replay ...............   Passed    1.16 sec
+        Start 228: mill_replay
+223/257 Test #227: gear_replay ......................   Passed    0.69 sec
+        Start 229: seam_window
+224/257 Test #224: rig_replay .......................   Passed    1.56 sec
+        Start 230: activity_replay
+225/257 Test #228: mill_replay ......................   Passed    0.99 sec
+        Start 231: cadence_replay
+226/257 Test #231: cadence_replay ...................   Passed    0.48 sec
+        Start 232: renewal_replay
+227/257 Test #226: support_replay ...................   Passed    2.20 sec
+        Start 233: frame_replay
+228/257 Test #233: frame_replay .....................   Passed    0.32 sec
+        Start 234: fabric_replay
+229/257 Test #229: seam_window ......................   Passed    2.08 sec
+        Start 235: clock_replay
+230/257 Test #234: fabric_replay ....................   Passed    0.40 sec
+        Start 236: swell_replay
+231/257 Test #217: water_replay .....................   Passed    5.26 sec
+        Start 237: float_replay
+232/257 Test #235: clock_replay .....................   Passed    0.41 sec
+        Start 238: weather_replay
+233/257 Test #236: swell_replay .....................   Passed    0.40 sec
+        Start 239: ecology_replay
+234/257 Test #225: draft_replay .....................   Passed    3.68 sec
+        Start 240: stream_replay
+235/257 Test #238: weather_replay ...................   Passed    0.34 sec
+        Start 241: observer_replay
+236/257 Test #237: float_replay .....................   Passed    0.49 sec
+        Start 242: socket_replay
+237/257 Test #239: ecology_replay ...................   Passed    0.35 sec
+        Start 243: combined_replay
+238/257 Test #242: socket_replay ....................   Passed    0.65 sec
+        Start 244: vertex_replay
+239/257 Test #241: observer_replay ..................   Passed    0.73 sec
+        Start 245: region_views
+240/257 Test #230: activity_replay ..................   Passed    3.48 sec
+        Start 246: geography
+241/257 Test #244: vertex_replay ....................   Passed    0.49 sec
+        Start 247: sculpt_arch
+242/257 Test #240: stream_replay ....................   Passed    1.43 sec
+        Start 248: sculpt_oak
+243/257 Test #245: region_views .....................   Passed    0.61 sec
+        Start 249: mechanical_lab
+244/257 Test #243: combined_replay ..................   Passed    1.78 sec
+        Start 250: air_lab
+245/257 Test #246: geography ........................   Passed    1.29 sec
+        Start 251: draft_site
+246/257 Test #249: mechanical_lab ...................   Passed    2.29 sec
+        Start 252: wall_trial
+247/257 Test #232: renewal_replay ...................   Passed    5.69 sec
+        Start 253: carpentry
+248/257 Test #253: carpentry ........................   Passed    0.16 sec
+        Start 254: yard
+249/257 Test #254: yard .............................   Passed    0.69 sec
+        Start 255: meshing
+250/257 Test #255: meshing ..........................   Passed    0.48 sec
+        Start 256: clearing
+251/257 Test #250: air_lab ..........................   Passed    4.98 sec
+        Start 257: village
+252/257 Test #247: sculpt_arch ......................   Passed    5.79 sec
+253/257 Test #252: wall_trial .......................   Passed    6.12 sec
+254/257 Test #257: village ..........................   Passed    3.03 sec
+255/257 Test #248: sculpt_oak .......................   Passed    9.63 sec
+256/257 Test #251: draft_site .......................   Passed    9.62 sec
+257/257 Test #256: clearing .........................   Passed   38.32 sec
+
+100% tests passed out of 257
+
+Total Test time (real) = 110.53 sec

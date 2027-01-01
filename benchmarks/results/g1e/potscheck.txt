@@ -1,0 +1,8 @@
+Window 73401842 1304 933
+Creating porcelain
+MVX1  7668 occupied cells, 8 chunks at 128 cells/m
+Window 33817678 1304 933
+Window 30803072 1304 933
+Creating pinched
+MVX1  7632 occupied cells, 10 chunks at 128 cells/m
+Window 50529482 1304 933

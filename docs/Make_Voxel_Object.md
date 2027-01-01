@@ -1,5 +1,9 @@
 # Make Voxel Object
 
+For the [G1e botanical shelf](Asset_Library.md#botanical-shelf), start with **Leaf ridge** or **Petal cup** at 256 cells/m. Use a lower corner of 0,0,0 and dimensions 32,2,16 for a broad leaf. Switch to **Box → Erase** and notch matching sides, retaining the midrib. Save a separate working copy. Preview reads a single centred section at mid-height of layer zero, sampled at 33 stations along X. Fit within 64 × 2 × 32, choose an even Z width and keep one continuous interval through the centre at every station. The original ridge, thickness and material stay in the saved model. To replace a shelf part back up its installed file, save the revision under that name in objects/parts and press **K** in the plant editor. F7 embeds the selected sources.
+
+For the [jar pair](Asset_Library.md#orchard-additions), use **Turn 16 sides**, 32 × 25 × 32, flat run 5 and the [station sequence](../tests/OrchardMaker.ps1). Keep the wall and bore on the same axis. Finish the belly selectively or erase one quadrant of the uppermost course and add a raised slip pattern. The original urn has quarter-turn symmetry with more conspicuous facet changes.
+
 For the [G1d models](Asset_Library.md), open a chair or mallet, select a paint and choose **Read paint**. Set **Detail**, family, intensity, repeat and axis. **Apply look** sets a shared base for the object. **Set paint** overrides only the selected slot. Use **Original** with **Set paint** to remove one override. Switching the entire object to Original or using **Reset all** clears overrides. Toggle **Material variation** off for a reversible uniform comparison. Save and reopen to inspect both directions. For procedural plants use [Studio](Asset_Library.md#plant-recipes).
 
 ## Profiles and material detail

@@ -1,0 +1,36 @@
+Window 31458434 1304 933
+Creating lobed
+MVX1  356 occupied cells, 2 chunks at 256 cells/m
+Window 39389956 1304 933
+Window 56232760 1304 933
+Creating serrate
+MVX1  244 occupied cells, 2 chunks at 256 cells/m
+Window 37685808 1304 933
+Window 126028410 1304 933
+Creating quill
+MVX1  148 occupied cells, 2 chunks at 256 cells/m
+Window 31851650 1304 933
+Window 39783172 1304 933
+Creating cupped
+MVX1  150 occupied cells, 2 chunks at 256 cells/m
+Window 56625976 1304 933
+Window 38079024 1304 933
+Creating rush
+MVX1  258 occupied cells, 3 chunks at 256 cells/m
+Window 126421626 1304 933
+Window 32244866 1304 933
+Creating porcelain
+MVX1  7392 occupied cells, 8 chunks at 128 cells/m
+Window 40176388 1304 933
+Window 57019192 1304 933
+Creating pinched
+MVX1  7302 occupied cells, 10 chunks at 128 cells/m
+Window 38472240 1304 933
+Window 29360486 1304 933
+Creating bench
+MVX1  51608 occupied cells, 100 chunks at 128 cells/m
+Window 32638082 1304 933
+Window 40569604 1304 933
+Creating cultivator
+MVX1  1536 occupied cells, 16 chunks at 128 cells/m
+Window 57412408 1304 933

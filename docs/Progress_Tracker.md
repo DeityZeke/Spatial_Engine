@@ -1,5 +1,7 @@
 # Capability progress
 
+1 January 2027 · **0.1.10:0** · [G1e](../benchmarks/results/g1e/README.md) adds five blade parts, four registered models, versioned plant packages, sculpted crowns and matched reference views. Ordinary path counts stay unchanged.
+
 1 January 2027 · **0.1.9:0** · [G1d](../benchmarks/results/g1d/README.md) adds seven MVX definitions, paint-level mapping and nine procedural plant recipes. [Asset progress](Asset_Library.md) remains separate from the historical inventory.
 
 1 January 2027 · **0.1.8:0** · [G1c](../benchmarks/results/g1c/README.md) adds material fields, editable turned profiles, botanical parts and seeded cuts. Room Studio shows eleven independent placements and a moving candle light. Campaign 01 awaits interior furnishing, garden integration and owner review. No route promotions.

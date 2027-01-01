@@ -1,6 +1,6 @@
 # Spatial Engine — Game-First Master Development Roadmap
 
-> **Campaign 01 working note · G1d 0.1.9:0.** Review the [library and procedural controls](Asset_Library.md) in the existing workshop corner. [G1d results](../benchmarks/results/g1d/README.md) cover the sample, independent props and plant preparation. The owner's updated scope leaves full interior furnishing for later. Preserve the original trees and the entrance control. Owner review decides whether to advance. The original proposal follows.
+> **Campaign 01 working note · G1e 0.1.10:0.** [Review](../benchmarks/results/g1e/README.md) the sculpted and analytical controls against the original trees in the [workshop](Asset_Library.md). The production forest stays in place. Full interior furnishing and plant mechanics remain outside this review. Preserve the entry control. The owner decides when to move on. The original proposal follows.
 
 **A Simple Little World**  
 *What will you make of it?*

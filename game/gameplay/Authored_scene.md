@@ -2,6 +2,8 @@
 
 ## Room Studio
 
+**P** opens the [G1e orchard](../../docs/Asset_Library.md#orchard-additions) in furniture mode. The [pottery layout](../content/objects/pottery.plan) has 16 independent placements. **Z/X** select precise and hand-shaped jars, **M** sets a bench and **U** a cultivator. Plant mode uses those keys for size, comparison and isolation. **B** switches modes. Save each draft before loading a sample.
+
 **G** opens the [G1d workshop garden](../../docs/Asset_Library.md). **B** switches between plant and object editing. In the room use **Q/W/E/Y** for chair, crate, mallet and caddy. The two drafts have independent save files.
 
 Open [Studio.cmd](../../Studio.cmd), press **Page Down** and then **V**. **O** loads the [porch](../content/objects/porch.plan). **V** returns to Object Studio. **H** hides labels. **C** cycles overview, overhead, tabletop, selection and ground views. Hold **A/D** to orbit. **F2** compares [surface modes](../../docs/Material_Appearance.md), **K** compares two terrain bands, **J** toggles the first wax candle and **L** switches the ambient colour study. These are local preview controls. The light follows the wick at local height 37/128 m and affects nearby authored surfaces. It consumes no fuel. The flame has no occupied cells.
@@ -21,7 +23,7 @@ In a fresh standard Riverlands world, press **Page Up** to visit the first works
 
 ### Placement and material bindings
 
-The [G1b gallery](../../benchmarks/results/g1b/README.md) uses **B** in Object Studio. G1c appends twelve rows to those 24 in the same order, including the freestanding trestle and previous bowl under parts/. The default plan is unchanged. G1d adds seven more definitions for 43 total. A private test admits a 44th. Sanding is display metadata carried by the matching asset. Local cuts remain per-instance geometry edits. The dark stone sample uses ceramic for physical accounting and the table candle is decorative. Neither introduces a material class or heat source.
+The [G1b gallery](../../benchmarks/results/g1b/README.md) uses **B** in Object Studio. G1c appends twelve rows to those 24 in the same order, including the freestanding trestle and previous bowl under parts/. The default plan is unchanged. G1d adds seven more definitions for 43 total. G1e adds four for 47 total. A private test admits a 48th. Sanding is display metadata carried by the matching asset. Local cuts remain per-instance geometry edits. The dark stone sample uses ceramic for physical accounting and the table candle is decorative. Neither introduces a material class or heat source.
 
 Open [Studio.cmd](../../Studio.cmd) and press **Page Down** in the mill editor. [Object Studio](../../client/session/object_studio.hpp) edits a separate draft. **Tab** selects a piece. Use the arrow keys to choose and change the asset, X, Z or yaw. **Insert** duplicates the definition with a new ID and **Delete** removes a draft placement. **F7** saves the draft under `Studio/workshop.plan`. **F8** reopens it. **Enter** replaces the private test world with a fresh preview. Use **F6** to play or return to the draft. In play the same keys act on real material, so duplicating a template cannot duplicate recovered stock.
 

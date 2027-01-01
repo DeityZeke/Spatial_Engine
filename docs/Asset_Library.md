@@ -1,5 +1,30 @@
 # Workshop library and garden
 
+**G1e · Studio.cmd → Page Down → V → P** opens the updated [16-piece layout](../game/content/objects/pottery.plan) and [ten plantings](../game/content/objects/orchard.plan). **G** still opens G1d from furniture mode. Both commands replace the unsaved drafts. **B** switches between furniture and plants. [Illustrated comparisons](../benchmarks/results/g1e/README.md)
+
+## Orchard additions
+
+| Furniture key | Native object | Occupied bounds XYZ in mm | Reuse and bindings |
+| --- | --- | --- | --- |
+| Z | [Turned jar](../game/content/objects/porcelain.mvx) | 250 × 195.3 × 250 | Sixteen-sided profile, two ceramic paints, selected shoulder finish |
+| X | [Hand-shaped jar](../game/content/objects/pinched.mvx) | 257.8 × 195.3 × 250 | Same profile, lowered quarter rim, raised blue slip on one shoulder, flat finish |
+| M | [Bench](../game/content/objects/bench.mvx) | 1031.3 × 445.3 × 343.8 | Three clipped boards, timber legs and rails with brass fasteners and differing grain axes |
+| U | [Hand cultivator](../game/content/objects/cultivator.mvx) | 140.6 × 390.6 × 70.3 | Three bent iron tines, modular timber grip and brass ferrules |
+
+All four are 128 cells/m MVX1 models with [desktop authoring](../tests/OrchardMaker.ps1), save/reopen, [geometry checks](../benchmarks/results/g1e/vessels.txt) and game inspection. The physical catalogue has 47 definitions. The room is a private composition. The cultivator has no digging action.
+
+### Botanical shelf
+
+| Native part | Maker mm at 256 cells/m | Prepared use |
+| --- | --- | --- |
+| [Lobed](../game/content/objects/parts/lobed.mvx) | 125 × 7.8 × 62.5 | Oak and hazel twig sprays |
+| [Serrate](../game/content/objects/parts/serrate.mvx) | 93.8 × 7.8 × 46.9 | Birch sprays and small plant leaves |
+| [Quill](../game/content/objects/parts/quill.mvx) | 101.6 × 7.8 × 15.6 | Pine needles |
+| [Cupped](../game/content/objects/parts/cupped.mvx) | 78.1 × 7.8 × 39.1 | Daisy, poppy and weed petals |
+| [Rush](../game/content/objects/parts/rush.mvx) | 140.6 × 7.8 × 23.4 | Grass and reed blades |
+
+These files supply mid-plane sections. The [botanical preparation](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) supplies fold, physical size, local orientation and colour. They add no stock. In plant mode use **C** once for the stand, twice for the selection. **Tab** selects a plant. **U** isolates it, **M** cycles sculpted → production → G1d and **T** visits bark and terminal foliage on a sculpted tree. **P** cycles the shared tree outline override. **K** loads the five current shelf files. **J** hides foliage and **I** inspects structural roles. **+/−** changes seed. **F7** saves all placements including hidden ones. **F8** restores the package. Production compares the fixed reference crown at the same transform. Switch back to sculpted to see seed changes.
+
 [Studio.cmd](../Studio.cmd) → **PgDn → V → G** opens the Riverlands workshop sample. **H** hides labels. **C** advances from the bench to the stand, selected specimen, detail, bed and original forest reference. **A/D** orbit. Press **B** to edit the furniture and **V** to leave the room. [Illustrated G1d review](../benchmarks/results/g1d/README.md) · [Maker](Make_Voxel_Object.md) · [Room controls](../game/gameplay/Authored_scene.md#room-studio)
 
 ## Object register

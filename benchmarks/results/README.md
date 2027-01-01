@@ -1,5 +1,7 @@
 # Experimental results
 
+[G1e · Sculpted planting and pottery](g1e/README.md) compares production and authored foliage in the same crowns, plus the analytical control and artist-selected vessel symmetry.
+
 [G1d · workshop library and modular flora](g1d/README.md) compares the prepared forest and a small Studio planting, including hierarchy cost, dimensions, graphical authoring and verification.
 
 [G1c · shared material variation, profiles and independent porch](g1c/README.md) compares changed frames, Maker costs, occupied geometry, procedural and shared fields, lighting and actual desktop replay.
