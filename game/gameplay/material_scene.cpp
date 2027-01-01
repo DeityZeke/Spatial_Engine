@@ -44,7 +44,7 @@ struct Library {
         unsigned count;
         // Registered definitions have a separate budget from placed objects.
         // Leave room for authored additions without replacing saved indices.
-        constexpr unsigned maxDefinitions=40;
+        constexpr unsigned maxDefinitions=48;
         expect(in>>label>>count && label=="MATERIALS1" && count && count<=maxDefinitions,"Invalid material manifest");
         // Fingerprint the parsed physical contract and native source bytes.
         // Never bind a material from an RGB value or palette label.

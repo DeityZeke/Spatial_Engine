@@ -138,10 +138,12 @@ struct Panel {
         combo(580,201,106,77,{L"128 mm",L"256 mm",L"512 mm"});
         combo(694,201,96,78,{L"Along X",L"Along Y",L"Along Z"});
         control(800,201,122,79,L"Apply look");
-        control(929,201,123,80,L"Reset look");
+        control(929,201,90,80,L"Reset all");
+        control(1025,201,116,81,L"Set paint");
+        control(1147,201,120,82,L"Read paint");
     }
-    void showLook() {
-        unsigned f=model.field?model.field:clearing::appearance::defaults;
+    void showLook(bool paint=false) {
+        unsigned f=model.field?(paint?model.look(brush):model.field):clearing::appearance::defaults;
         setting=true;
         SendDlgItemMessageW(window,75,CB_SETCURSEL,model.field?(f&15)-2:0,0);
         SendDlgItemMessageW(window,76,CB_SETCURSEL,(f>>4)&15,0);
@@ -348,14 +350,24 @@ struct Panel {
             preview=false;
         }
         if(id==Pitch && !model.cells)model.scale=SendMessageW(detail,CB_GETCURSEL,0,0)?256:128;
-        if(id==79 || id==80){
+        if(id==82){showLook(true);message=L"Selected paint or inherited object look";invalidate();return;}
+        if(id==79 || id==80 || id==81){
             auto choice=[&](int i){return unsigned(SendDlgItemMessageW(window,i,CB_GETCURSEL,0,0));};
             BOOL ok{};
             auto intensity=GetDlgItemInt(window,117,&ok,FALSE);
             auto next=id==80 || !choice(75)?0:clearing::appearance::pack(choice(75)+2,choice(76),ok?intensity:81,choice(77),choice(78));
-            auto temp=model;temp.field=next;temp.variation=true;
-            sides=boundary(temp);model.field=next;model.variation=true;
-            showLook();preview=false;dirty=true;message=L"Appearance applied to this object";
+            auto temp=model;
+            if(id==81){
+                if(!temp.field)throw std::invalid_argument("Apply a shared base look first.");
+                temp.paintFields.at(brush)=next;
+            }else{
+                temp.field=next;
+                if(!next)temp.paintFields={};
+            }
+            temp.variation=true;
+            sides=boundary(temp);model=std::move(temp);
+            showLook(id==81);preview=false;dirty=true;
+            message=id==81?L"Appearance assigned to selected paint":L"Appearance applied to this object";
         }
         if(id==Variation) {
             auto temp=model;temp.variation=!model.variation;
@@ -487,7 +499,7 @@ struct Panel {
             text(12,y,L"INCLINED PLANE",0x87dfd0);
             text(12,y+22,L"Four depths of a 2:2:1 slope");
         }
-        view.field=model.variation?model.field:0;view.pitch=model.scale;
+        view.field=model.variation?model.field:0;view.pitch=model.scale;view.paintFields=model.paintFields;
         view.start(width,height,yaw,tilt,.72*zoom*std::min(width,height)/span,center,0x101b26);
         for(int y=0;y<height;++y)
             std::fill_n(view.rgb.begin()+width*y,width,0x101b26+(y*17/height)*0x10101);

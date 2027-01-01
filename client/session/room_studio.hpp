@@ -1,5 +1,6 @@
 #pragma once
 #include "room_layout.hpp"
+#include "garden_studio.hpp"
 #include <chrono>
 
 namespace clearing::shared {
@@ -33,6 +34,7 @@ class RoomStudio {
         pick(0);camera=0;orbit=0;lit=false;
     }
 public:
+    GardenStudio garden;
     bool active{},ground{};
     std::optional<MaterialScene::View> image;
     bool dusk()const{return active && night;}
@@ -41,7 +43,8 @@ public:
             if(Room::defs()[i.pose.definition].file=="wax.mvx")return i.pose.frame().point({0,37./128,0});
         return {};
     }
-    Walker view()const {
+    Walker view(Terrain &terrain)const {
+        if(garden.active)return garden.view(terrain);
         Vec focus{3.65,.54,-2.7},offset{2.27,1.01,.92};
         if(camera==1)offset={1.15,3.6,.2};
         if(camera==2)offset={1.22,.59,.31};
@@ -59,7 +62,7 @@ public:
         return {MaterialScene::origin+focus+offset,std::atan2(-offset.x,-offset.z),
             std::atan2(-offset.y,std::hypot(offset.x,offset.z))};
     }
-    void move(double delta){orbit+=delta;}
+    void move(double delta){if(garden.active)garden.move(delta);else orbit+=delta;}
     void leave(){active=false;}
     void begin(const std::filesystem::path &folder) {
         active=true;path=folder/"porch.room";
@@ -72,7 +75,15 @@ public:
     void key(int key) {
         message.clear();
         try {
-            if(key=='V'){leave();return;}
+            if(key=='V'){leave();garden.active=false;return;}
+            if(garden.active){garden.key(key,path.parent_path());return;}
+            if(key=='B'){garden.active=true;return;}
+            if(key=='G'){
+                auto example=AuthoredScene::folder();
+                GardenStudio plants;
+                plants.open(example/"leaves.plan");
+                open(example/"garden.plan");garden=std::move(plants);garden.active=true;return;
+            }
             if(key=='C'){camera=(camera+1)%5;orbit=0;return;}
             if(key=='K'){ground=!ground;return;}
             if(key=='L'){night=!night;return;}
@@ -104,8 +115,14 @@ public:
             auto draft=layout;
             auto px=x,pz=z;
             auto rot=angle,base=support,sel=selected;
+            std::string_view extra="QWEY";
+            auto custom=key<128?extra.find(char(key)):extra.npos;
+            if(custom!=extra.npos){
+                constexpr const char *file[]{"chair.mvx","crate.mvx","mallet.mvx","caddy.mvx"};
+                brush=Room::find(file[custom]);
+            }
             if(key>=48 && key<=57)brush=Room::find(std::string(quick[key-48])+".mvx");
-            bool place=key==VK_RETURN || (key>=48 && key<=57);
+            bool place=custom!=extra.npos || key==VK_RETURN || (key>=48 && key<=57);
             if(key==VK_UP)px-=step;
             else if(key==VK_DOWN)px+=step;
             else if(key==VK_LEFT)pz-=step;
@@ -138,11 +155,13 @@ public:
         } catch(const std::exception &e){message=e.what();}
     }
     void hud(auto line)const {
+        if(garden.active)return garden.hud(line);
         auto sand=RGB(255,207,143),mint=RGB(149,240,210),cream=RGB(252,248,235);
         line(14,14,mint,"ROOM STUDIO    /    %d objects    /    V Back     H Hide     C Camera    A D Orbit    K Ground %s",int(layout.props.size()),ground?"Tile":"Old");
         line(14,44,cream,"%s #%u    X %+d   Z %+d cm    %u deg    Base #%u    %s",picking()?"Edit":"New",
             picking()?layout.props[selected].id:nextId,x,z,90*angle,support,Room::defs()[brush].file.c_str());
         line(14,74,sand,"%s",message.empty()?"Home New at centre    Insert Copy to cursor    Tab Select    Delete Remove":message.c_str());
+        line(14,354,mint,"%s","G Sample    B Plants    Q Chair    W Crate    E Mallet    Y Caddy");
         line(14,384,cream,"%s","1 Table   2 Stool   3 Bowl   4 Candle   5 Mug   6 Daisy   7 Garden   8 9 Rocks   0 Vase");
         line(14,414,cream,"Arrows Move %d cm   F Step   T Table / floor   R Turn   +/- Browse   Enter Set",step);
         line(14,444,mint,"J Wick %s    L %s    F7 Save    F8 Load    O Example    N Clear temporary draft",

@@ -42,6 +42,7 @@ class SharedPlay {
     MillStudio studio;
     ObjectStudio objectStudio;
     unsigned detail{};
+    bool creative{};
     std::filesystem::path roomPath;
     unsigned nextPlacement{};
     bool atMill() const {
@@ -97,7 +98,7 @@ public:
         }
         return false;
     }
-    auto objects(unsigned base) {return scene.objects(base);}
+    auto objects(unsigned base) {return scene.objects(base,creative);}
     const preview::TerrainInstallation *installation(preview::Vulkan &renderer) {
         if(client.frame && client.frame->millVisible) {
             auto &f=*client.frame;
@@ -109,7 +110,16 @@ public:
         float t=wick.y>0?float(.001*(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count()%600000)):0;
         auto &draft=room.active?room.image:client.frame->objects;
-        scene.upload(renderer,draft,detail+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
+        auto &plants=room.garden;
+        unsigned floraMode=0;
+        if(creative && room.active && plants.visible()){
+            if(plants.dirty){
+                preview::Vulkan::Write write{fieldStart()-botany::capacity,plants.words()};
+                renderer.uploadWords({&write,1});plants.dirty=false;
+            }
+            floraMode=32;
+        }
+        scene.upload(renderer,draft,detail+floraMode+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
         return scene.project(client.frame->workshop,draft);
     }
     bool editing() const {return studio.active() || objectStudio.active();}
@@ -117,7 +127,7 @@ public:
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
          remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
          studio(options),objectStudio(options),
-         roomPath(options.file.parent_path()),
+         creative(options.studio),roomPath(options.file.parent_path()),
          client(remote?remote->channel():local->open(true)) {
         if(listen) {
             listener=std::make_unique<Listener>(*local,port);

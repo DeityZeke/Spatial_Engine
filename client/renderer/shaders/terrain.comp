@@ -665,6 +665,7 @@ float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
 #include "workshop.glsl"
 #include "mill.glsl"
 #include "comparison.glsl"
+#include "flora.glsl"
 #endif
 vec3 windMarks(vec3 colour,vec3 d,float hit) {
 #ifdef SHARED_SURVEY
@@ -1438,6 +1439,7 @@ void main(){
             else {
                 c=workshopSurface(c,normalize(ray),depth);
                 c=objectSurface(c,normalize(ray),depth);
+                c=gardenSurface(c,normalize(ray),depth);
             }
         }
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);

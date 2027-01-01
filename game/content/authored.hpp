@@ -50,6 +50,8 @@ struct Object {
     std::vector<std::string> labels{names.begin(),names.end()};
     bool variation=true;
     unsigned field{}; // zero preserves the legacy variation path
+    std::array<unsigned,colors.size()> paintFields{};
+    unsigned look(unsigned slot)const{return paintFields.at(slot)?paintFields[slot]:field;}
     // Serialization preference only. Occupancy always comes from chunks.
     std::vector<mvx::Key> sourceOrder;
 

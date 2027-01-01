@@ -147,5 +147,5 @@ switch($item){
         }
         Set-MakerLook 1 1 55
     }
-    default {throw "Unknown design $item"}
+    default {. (Join-Path $PSScriptRoot 'GardenMaker.ps1')}
 }

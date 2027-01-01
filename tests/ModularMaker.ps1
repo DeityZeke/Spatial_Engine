@@ -26,6 +26,7 @@ foreach($item in $Design.Split(',')) {
     $output=Join-Path $dir "$item.mvx"
     if(Test-Path -LiteralPath $output){throw "Output exists $output"}
     if($item -in 'glazed','half-glaze'){Start-Maker (Resolve-Path "$PSScriptRoot/../game/content/objects/mug-mod.mvx").Path}
+    elseif($item -eq 'chair'){Start-Maker (Resolve-Path "$PSScriptRoot/../game/content/objects/seat.mvx").Path}
     elseif($item -eq 'seat'){Start-Maker (Resolve-Path "$PSScriptRoot/../game/content/objects/stool-mod.mvx").Path}
     else{Start-Maker}
     Write-Host "Creating $item"

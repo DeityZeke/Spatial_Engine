@@ -7,10 +7,12 @@ param(
     [switch]$Objects,
     [switch]$Entry,
     [switch]$Room,
+    [switch]$Garden,
     [switch]$Profile
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
+if($Garden){$Room=$true}
 if($Room -and (!$Objects -or $Mode -ne 'Studio' -or $Entry)){throw 'Use -Room with Studio objects only'}
 if($Entry -and (!$Objects -or $Mode -ne 'Studio' -or $Profile)){throw 'Use -Entry with -Mode Studio -Objects'}
 if($Profile -and $Mode -ne 'Embedded' -and !($Objects -and $Mode -eq 'Studio')){throw 'Use -Profile with Embedded or Studio objects'}
@@ -175,14 +177,15 @@ try {
             $game="$package/A_Simple_Little_World.exe"
             $path="$package/objects/materials.txt"
             $catalogue=[IO.File]::ReadAllText($path).Replace([string][char]13,'')
-            if(!$catalogue.StartsWith("MATERIALS1 36`n")){throw 'Unexpected catalogue'}
-            $catalogue=$catalogue.Replace('MATERIALS1 36','MATERIALS1 37').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
+            if(!$catalogue.StartsWith("MATERIALS1 43`n")){throw 'Unexpected catalogue'}
+            $catalogue=$catalogue.Replace('MATERIALS1 43','MATERIALS1 44').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
             [IO.File]::WriteAllText($path,$catalogue)
             [IO.File]::WriteAllText("$package/objects/finishes.plan","WORKSHOP1 1`n761 landing.mvx 3.65 -2.7 0`n")
         }
         $a=Start-MillViewer studio --studio
         Wait-MillEvent $a 'Generation 2'
-        if($Room){. (Join-Path $PSScriptRoot 'RoomStudy.ps1')}
+        if($Garden){. (Join-Path $PSScriptRoot 'GardenStudio.ps1')}
+        elseif($Room){. (Join-Path $PSScriptRoot 'RoomStudy.ps1')}
         elseif($Entry){. (Join-Path $PSScriptRoot 'EntryStudy.ps1')}
         else{. (Join-Path $PSScriptRoot 'ObjectStudio.ps1')}
         Exit-MillViewer $a

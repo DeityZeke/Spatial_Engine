@@ -5,6 +5,7 @@
 #include "size_comparison.hpp"
 #include "authored_scene.hpp"
 #include "material_scene.hpp"
+#include "botanical.hpp"
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -150,13 +151,14 @@ public:
     // The last word of the fixed GPU allocation points to this immutable
     // table. Multiple instances reference one native inspection image.
     static unsigned look(const authored::Object &o){return !o.variation?1:o.field?o.field:2;}
-    std::vector<uint32_t> objects(unsigned base) {
+    std::vector<uint32_t> objects(unsigned base,bool studio) {
         const auto &scene=AuthoredScene::installed();
         std::vector<uint32_t> result(1+scene.instances.size()*6);
         result[0]=unsigned(scene.instances.size());
         std::vector<unsigned> offsets;
         for(auto &d:scene.definitions) {
             auto image=d.object.display();
+            result.insert(result.end(),d.object.paintFields.begin(),d.object.paintFields.end());
             offsets.push_back(base+unsigned(result.size()));
             result.insert(result.end(),image.words.begin(),image.words.end());
         }
@@ -170,6 +172,7 @@ public:
         this->offsets.clear();
         for(auto &d:MaterialScene::library().definitions) {
             auto image=d.object.display();
+            result.insert(result.end(),d.object.paintFields.begin(),d.object.paintFields.end());
               // Local presentation hint in the unused upper byte of RGB.
               // Keep the authored palette and the static comparison unchanged.
               for(unsigned slot=1;slot<d.object.palette.size();++slot) {
@@ -180,6 +183,7 @@ public:
             this->offsets.push_back(base+unsigned(result.size()));
             result.insert(result.end(),image.words.begin(),image.words.end());
         }
+        if(studio)result.resize(result.size()+botany::capacity);
         // Filled by the initial Vulkan upload, shared by all assets.
         result.resize(result.size()+std::tuple_size_v<appearance::Fields>);
         objectTable=base+unsigned(result.size());

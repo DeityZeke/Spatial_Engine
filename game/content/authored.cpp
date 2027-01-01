@@ -66,6 +66,17 @@ std::string header(const Object &obj) {
     if(!obj.finish.empty())s+=R"(,"finish":"side-v1")";
     check(appearance::valid(obj.field),"Invalid appearance field");
     if(obj.field)s+=",\"field1\":"+std::to_string(obj.field);
+    if(std::ranges::any_of(obj.paintFields,[](auto f){return f!=0;})){
+        check(obj.field && !obj.paintFields[0],"Select a base field before assigning paint looks");
+        s+=",\"paints1\":[";
+        for(unsigned i=1;i<obj.paintFields.size();++i){
+            auto v=obj.paintFields[i];
+            check(appearance::valid(v) && (!v || i<obj.palette.size()),"Invalid paint field");
+            if(i>1)s+=",";
+            s+=std::to_string(v);
+        }
+        s+="]";
+    }
     return s+"}";
 }
 unsigned metadata(Object &obj,View h,unsigned &shapes,bool &finished) {
@@ -121,6 +132,17 @@ unsigned metadata(Object &obj,View h,unsigned &shapes,bool &finished) {
         auto end=std::from_chars(h.data(),h.data()+h.size(),obj.field);
         check(end.ec==std::errc{} && obj.field && appearance::valid(obj.field),"Invalid appearance field");
         h.remove_prefix(end.ptr-h.data());
+    }
+    if(consume(",\"paints1\":[")){
+        check(obj.field!=0,"Missing base field");
+        for(unsigned i=1;i<obj.paintFields.size();++i){
+            if(i>1)expect(",");
+            auto &v=obj.paintFields[i];
+            auto end=std::from_chars(h.data(),h.data()+h.size(),v);
+            check(end.ec==std::errc{} && appearance::valid(v) && (!v || i<obj.palette.size()),"Invalid paint field");
+            h.remove_prefix(end.ptr-h.data());
+        }
+        expect("]");
     }
     check(h=="}","Unsupported additional MVX metadata");
     return chunks;

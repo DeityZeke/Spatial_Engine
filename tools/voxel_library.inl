@@ -98,7 +98,9 @@ public:
             EnableWindow(values[i],TRUE);
             SetWindowTextW(values[i],i?L"0":L"1");
         }
-        message=file.filename().wstring()+L"    /    "+std::to_wstring(selected->count())+
+        auto size=extent(0);
+        auto mm=[&](int v){return std::to_wstring(std::lround(v*1000./selected->scale()));};
+        message=file.filename().wstring()+L"   "+mm(size[0])+L" x "+mm(size[1])+L" x "+mm(size[2])+L" mm   /   "+std::to_wstring(selected->count())+
                 L" cells    /    1/"+std::to_wstring(selected->scale())+L" m    /    Preview then Apply XYZ";
         return true;
     }

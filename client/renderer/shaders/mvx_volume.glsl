@@ -193,7 +193,13 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                 uint material=value&((value>>30)==1u?31u:4095u);
                 uint colour=data[mvxOffset+data[mvxOffset+id+7]+material];
 #ifdef SHARED_SURVEY
-                if((appearanceMode&15u)==2u){
+                uint detail=appearanceMode;
+                if((detail&15u)>=3u){
+                    uint paint=data[mvxOffset-25u+material];
+                    uint forced=data[data.length()-8]&15u;
+                    if(paint!=0u)detail=forced==0u?paint:(paint&~15u)|forced;
+                }
+                if((detail&15u)==2u){
                     ivec3 k=cell+triple(id);
                     int a=abs(((k.x+5*k.y+3*k.z)&31)-16);
                     int b=abs(((3*k.x-2*k.y+7*k.z)&63)-32);
@@ -218,8 +224,8 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
                 surface(hit,n,p,cell,dims,palette,colour,shaped);
 #ifdef SHARED_SURVEY
                 hit.geometric=n;
-                if((appearanceMode&15u)>=3u)
-                    hit.albedo*=modulation(appearanceMode,material,(p+vec3(triple(id)))/scale,
+                if((detail&15u)>=3u)
+                    hit.albedo*=modulation(detail,material,(p+vec3(triple(id)))/scale,
                                         hit.t*.0008/max(.12,abs(dot(n,d))));
                 if(finishId!=0u)
                     hit.normal=finishedNormal(data[mvxOffset+palette+32u+finishId],p+vec3(triple(id)),n);

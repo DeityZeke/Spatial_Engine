@@ -164,6 +164,7 @@ void editBoundary(Object &model,SkinList &sides,const Stroke &delta,bool reverse
 }
 struct Canvas {
     unsigned field{},pitch=128;
+    std::array<unsigned,25> paintFields{};
     int w{},h{};
     std::vector<unsigned> rgb,id;
     std::vector<float> depth;
@@ -220,7 +221,7 @@ struct Canvas {
                     auto hit=center+right*((x+.5-w*.5)/scale)+up*((h*.5-y-.5)/scale)+toward*d;
                     auto adjusted=s.finish?art::Finish::read(s.finish).normal(hit,n):n;
                     double gain=field && s.colour>>24?
-                        clearing::appearance::gain(field,s.colour>>24,hit*(1./pitch),1./(scale*pitch*std::max(.12,facing))):1.;
+                        clearing::appearance::gain(paintFields.at(s.colour>>24)?paintFields[s.colour>>24]:field,s.colour>>24,hit*(1./pitch),1./(scale*pitch*std::max(.12,facing))):1.;
                     colour=mask && adjusted!=n?0x43fada:lit(adjusted,gain);
                 }
                 depth[i]=d;
