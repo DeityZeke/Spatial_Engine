@@ -1,0 +1,80 @@
+[owner]
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Application cap 60, presentation fifo
+UI --connect
+UI Generation 1
+UI Riverlands
+UI Result Mill OK
+UI Mill id=401 revision=0 visible=1 index=0 count=2 editing=0 studio=0 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Pause OK
+UI Result Next mill OK
+UI Mill id=402 revision=0 visible=1 index=1 count=2 editing=0 studio=0 paused=1 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=910 yaw=90 x=-64 z=-362 sourceG=2680000 raceG=0 basinG=500000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Mill OK
+UI Result Clutch OK
+UI Result Mill load At limit
+UI Result Clutch OK
+UI Result Mill load OK
+UI Result Advance mill OK
+UI Mill id=401 revision=4 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Collect At limit
+UI Mill id=401 revision=4 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Mill id=401 revision=4 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Mill OK
+UI Result Brake OK
+UI Result Advance mill OK
+UI Mill id=401 revision=5 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=1 load=1 clutch=0 ticks=120 radius=740 yaw=0 x=-480 z=-298 sourceG=1360283 raceG=66718 basinG=372999 exportG=0 angle=4132 speed=2550 work=37187 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Gate OK
+UI Result Advance mill OK
+UI Result Advance mill OK
+UI Result Advance mill OK
+UI Mill id=401 revision=6 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473745 exportG=0 angle=5765 speed=0 work=51885 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Collect At limit
+UI Mill id=401 revision=8 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=0 waiting=1 tankG=0 queued=0 spent=0
+UI Result Collect OK
+UI Mill id=401 revision=9 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=1 waiting=0 tankG=0 queued=0 spent=0
+UI Result Cistern OK
+UI Mill id=0 revision=0 visible=0 index=1 count=2 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=1 waiting=0 tankG=4000 queued=0 spent=0
+UI Result Deliver OK
+UI Mill id=0 revision=0 visible=0 index=1 count=2 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+UI Result Deliver At limit
+UI Result Mill OK
+UI Result Brake OK
+UI Result Gate OK
+UI Result Advance mill OK
+UI Mill id=401 revision=12 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Save OK
+UI Result Advance mill OK
+UI Mill id=401 revision=12 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=295 radius=740 yaw=0 x=-480 z=-298 sourceG=1139908 raceG=48871 basinG=610971 exportG=250 angle=10394 speed=3522 work=93542 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 2
+UI Result Load OK
+UI Result Mill OK
+UI Mill id=401 revision=12 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Cistern OK
+UI Mill id=0 revision=0 visible=0 index=1 count=2 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+UI Multiplayer
+[guest]
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Application cap 60, presentation fifo
+UI --connect
+UI Generation 1
+UI Result Mill OK
+UI Result Advance mill Host only
+UI Result Save Host only
+UI Result Gate OK
+UI Mill id=401 revision=4 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=60 radius=740 yaw=0 x=-480 z=-298 sourceG=1497848 raceG=74611 basinG=227541 exportG=0 angle=1031 speed=5297 work=9279 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Collect OK
+UI Mill id=401 revision=7 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=0 brake=1 load=1 clutch=0 ticks=175 radius=740 yaw=0 x=-480 z=-298 sourceG=1326255 raceG=0 basinG=473495 exportG=250 angle=5765 speed=0 work=51885 carrying=1 waiting=0 tankG=0 queued=0 spent=0
+UI Multiplayer
+[reconnect]
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Application cap 60, presentation fifo
+UI --connect
+UI Generation 1
+UI Result Mill OK
+UI Mill id=401 revision=12 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=295 radius=740 yaw=0 x=-480 z=-298 sourceG=1139908 raceG=48871 basinG=610971 exportG=250 angle=10394 speed=3522 work=93542 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 2
+UI Result Mill OK
+UI Mill id=401 revision=12 visible=1 index=0 count=2 editing=0 studio=0 paused=1 gate=1 brake=0 load=1 clutch=0 ticks=235 radius=740 yaw=0 x=-480 z=-298 sourceG=1242176 raceG=57922 basinG=499653 exportG=250 angle=6542 speed=3997 work=58880 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Cistern OK
+UI Mill id=0 revision=0 visible=0 index=1 count=2 editing=0 studio=0 paused=1 gate=0 brake=0 load=0 clutch=0 ticks=0 radius=740 yaw=0 x=0 z=0 sourceG=0 raceG=0 basinG=0 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=4250 queued=0 spent=0
+UI Multiplayer

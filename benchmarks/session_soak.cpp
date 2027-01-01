@@ -256,6 +256,7 @@ void run(Options options,bool quick) {
 int main(int argc,char **argv) try {
     check(argc==1 || (argc==2 && std::string_view(argv[1])=="--quick"),"usage: session_soak_bench [--quick]");
     Options options;
+    options.initialMills=false; // the matched control requires SRV1 v1
     options.file=std::filesystem::temp_directory_path()/
         ("p1k-soak-"+std::to_string(Clock::now().time_since_epoch().count())+".srv");
     run(options,argc==2);

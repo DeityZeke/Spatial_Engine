@@ -3,6 +3,7 @@
 #include "harvest_view.hpp"
 #include "workshop_view.hpp"
 #include "eye_playback.hpp"
+#include "mill_studio.hpp"
 #include <chrono>
 #include <bit>
 #include <charconv>
@@ -33,7 +34,12 @@ class SharedPlay {
     std::chrono::steady_clock::time_point lastDraw{};
     Vec lastEye{};
     std::map<unsigned,unsigned> published;
-    WorkshopScene scene;
+    WorkshopScene scene,millScene;
+    MillStudio studio;
+    bool atMill() const {
+        return client.frame && client.frame->millVisible &&
+            length(client.frame->self.pose.eye-client.frame->mill.definition.origin)<18.;
+    }
     bool atWorkshop() const {
         return client.frame && client.frame->workshop.visible &&
             length(client.frame->self.pose.eye-client.frame->workshop.origin)<24.;
@@ -51,7 +57,8 @@ public:
         lastEye=eye;
         auto p=playback.sample(f.stamp.generation,f.self.visit,f.tick,eye,elapsed/World::step,cut);
         if(p==eye || comparing())return p;
-        if(terrain.materialAt(p)!=Rock::air || scene.obstructed(f.workshop,p)) {
+        if(terrain.materialAt(p)!=Rock::air || scene.obstructed(f.workshop,p) ||
+           (f.millVisible && millScene.obstructed(f.mill,p))) {
             playback={};
             return eye;
         }
@@ -63,6 +70,8 @@ public:
     static constexpr int linkX=795,linkY=77,linkWidth=215;
     bool click(auto &g,int x,int y) {
         if(!g.show || !client.frame)return false;
+        if(auto k=studio.click(x,y)) {key(g,k);return true;}
+        if(studio.active())return false;
         int top=comparing()?14:linkY;
         if(x>=linkX && x<linkX+linkWidth && y>=top && y<top+28) {
             key(g,'0');
@@ -76,11 +85,18 @@ public:
         return false;
     }
     const preview::TerrainInstallation *installation() {
+        if(client.frame && client.frame->millVisible) {
+            auto &f=*client.frame;
+            if(!f.workshop.visible || length(f.self.pose.eye-f.mill.definition.origin)<
+                length(f.self.pose.eye-f.workshop.origin))return millScene.project(f.mill);
+        }
         return client.frame ? scene.project(client.frame->workshop) : nullptr;
     }
+    bool editing() const {return studio.active();}
     SharedPlay(std::uint16_t port,bool listen,Options options,Terrain &terrain)
         :local(port && !listen?nullptr:std::make_unique<Host>(options)),
          remote(port && !listen?std::make_unique<Remote>(port,terrain):nullptr),
+         studio(options),
          client(remote?remote->channel():local->open(true)) {
         if(listen) {
             listener=std::make_unique<Listener>(*local,port);
@@ -103,11 +119,20 @@ public:
         client.frame.reset();
     }
     void visit(unsigned index,auto &g) {
+        studio.play();
         busy=!client.visit(index,*g.terrain,g.player);
     }
     void key(auto &g,int k) {
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
+        if(studio.handle(client,*g.terrain,g.player,k)) {
+            if(k==VK_F6)g.show=true;
+            return;
+        }
+        if(k==VK_F1 || k==VK_F2 || k==VK_OEM_4 || k==VK_OEM_6) {
+            busy=!client.act(k==VK_F1 || k==VK_OEM_4?Action::mill:Action::millNext,*g.terrain,g.player);
+            return;
+        }
         if(k=='0') {
             busy=!client.act(Action::comparison,*g.terrain,g.player);
             return;
@@ -137,8 +162,8 @@ public:
         case '8':value=Action::rightPier;break;
         case '9':value=Action::cistern;break;
         case 'Z':value=Action::valve;break;
-        case 'G':value=Action::gather;break;
-        case 'V':value=Action::timber;break;
+        case 'G':value=atWorkshop()?Action::deliver:Action::gather;break;
+        case 'V':value=atMill()?Action::clutch:Action::timber;break;
         case 'Y':value=Action::stone;break;
         case 'J':value=Action::process;break;
         case 'I':value=Action::ignite;break;
@@ -146,17 +171,18 @@ public:
         case 'K':value=Action::damper;break;
         case 'M':value=Action::sash;break;
         case 'U':value=Action::dose;break;
-        case 'X':value=Action::cut;break;
+        case 'X':value=atMill()?Action::gate:Action::cut;break;
         case 'R':value=Action::restore;break;
-        case 'C':value=Action::chop;break;
-        case 'L':value=Action::shake;break;
+        case 'C':value=atMill()?Action::brake:Action::chop;break;
+        case 'L':value=atMill()?Action::loadMill:Action::shake;break;
         case 'F':value=atWorkshop()?Action::decant:Action::pour;break;
-        case 'T':value=atWorkshop()?Action::cup:Action::recover;break;
+        case 'T':value=atMill()?Action::collect:atWorkshop()?Action::cup:Action::recover;break;
         case 'B':value=Action::turn;break;
         case 'P':value=Action::pause;break;
         case 'N':value=Action::step;break;
         case VK_F5:value=Action::save;break;
         case VK_F9:value=Action::load;break;
+        case VK_F11:value=Action::advanceMill;break;
         default:return;
         }
         busy=!client.act(value,*g.terrain,g.player);
@@ -166,6 +192,7 @@ public:
         auto &w=g.player;
         auto old=client.frame;
         if(client.apply(t,w)) {
+            studio.finish(client);
             auto &f=*client.frame;
             bool reset=!old || f.stamp.generation!=old->stamp.generation;
             if(reset || old->self.visit!=f.self.visit)
@@ -188,8 +215,10 @@ public:
             }
         }
         auto &keys=g.keys;
-        w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
-        w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
+        if(!studio.active()) {
+            w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*.024;
+            w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*.019,-1.48,1.48);
+        }
         std::array<int,4> input{keys['W']-keys['S'],keys['D']-keys['A'],keys['E']-keys['Q'],keys[VK_SHIFT]};
         if((intentTick++&1)==0 || input!=lastInput)
             client.move(w,input[0],input[1],input[2],input[3]);
@@ -240,9 +269,10 @@ public:
             return;
         }
         if(!f) {line(14,14,mint,"%s","Riverlands    /    Joining the survey...");return;}
+        if(studio.active())return studio.hud(line);
         auto u=[](Id n){return static_cast<unsigned long long>(n);};
         line(14,14,mint,"%s    /    P%llu    /    %u online    /    %u nearby    /    %s",
-             listener?"Hosting":local?"Embedded":"Local TCP",u(f->self.id),f->population,unsigned(f->nearby->size()-1),
+             f->authoring?"Studio  F6 Edit":listener?"Hosting":local?"Embedded":"Local TCP",u(f->self.id),f->population,unsigned(f->nearby->size()-1),
              t.paused?"Paused":"Live");
         auto &site=f->workshop;
         line(14,44,cream,"Free earth %u m3    Timber %.3f m3    River %.1f L    Cart %s",
@@ -267,6 +297,23 @@ public:
             line(14,504,mint,"%s","1-4 Riverlands    5-9 Workshop    F10 World Laboratory    H Hide    Esc Menu");
             return;
         }
+        if(atMill()) {
+            auto &v=f->mill;
+            auto on=[](bool b){return b?"on":"off";};
+            line(14,105,mint,"Mill #%u   /   %u of %u     Source %.2f L    In transit %.2f L    Basin %.2f L",
+                v.definition.id,f->millIndex+1,f->millCount,v.upstreamKg,v.transitKg,v.downstreamKg);
+            line(14,135,cream,"Gate %.0f mm    Out %.2f L/s    In %.2f L/s    Rotor %.2f rpm    Work %.1f J",
+                v.gateLift*1000,v.flowKg,v.arrivalKg,v.speed*30/std::numbers::pi,v.loadJ);
+            line(14,424,sand,"X Gate %s    C Brake %s    V Clutch %s    L Load %s    9 Cistern    G Deliver",
+                 v.gate?"open":"closed",on(v.brake),on(v.clutch),on(v.load));
+            auto message=f->carryingWater?"Carrying 250 mL. Take it to the workshop cistern.":
+                f->waterWaiting?"T Retrieve 250 mL from rack":v.gate?"Close the gate before collecting water.":
+                v.transitKg>0?"Waiting for the race to clear.":"T Collect 250 mL from basin";
+            line(14,454,cream,"%s",message);
+            if(f->admin)line(14,484,cream,"%s","P Pause    N Single step    F11 Advance 60 paused steps    F5 Save    F9 Load");
+            line(14,514,mint,"%s","F1 First mill    F2 Next mill    1 Dig site    5 Workshop    F10 Laboratory    H Hide    Esc Menu");
+            return;
+        }
         if(atWorkshop()) {
             auto &r=site.hearth;
             auto open=[](bool value){return value?"open":"closed";};
@@ -274,6 +321,7 @@ public:
             if(pos.x>3 && pos.z>.1) {
                 line(14,105,mint,"Tank %.3f kg    Flow %.3f kg/s    Missed %.3f kg",r.reservoirKg,r.flowKg,r.missedKg);
                 line(14,135,cream,"Cup %.3f kg    Pan %.3f kg    Transferred %.3f kg",r.cupKg,r.panKg,r.transferKg);
+                line(14,165,sand,"%s",f->carryingWater?"G Deliver 250 mL to cistern":"F1 Mill    T Collect 250 mL    9 Return    G Deliver");
                 line(14,484,sand,"T %s    Z %s valve    6 Range then F Pour cup",
                      r.cup?"Return cup to shelf":"Move cup under tap",r.valve?"Close":"Open");
             } else if(pos.z>.1) {
@@ -286,6 +334,8 @@ public:
                 line(14,105,cream,"Piers %d/2    Beam %s    Bench %d    Hand %d    Firebox %d",
                     int(site.blocks[0]!=Rock::air)+int(site.blocks[1]!=Rock::air),site.bridge?"placed":"absent",
                     std::popcount(r.benchMask),std::popcount(r.handMask),std::popcount(r.fireMask));
+                line(14,135,cream,"Beams consumed %u    Spare %s    J %s",site.spentBeams,
+                     site.queued?"ready":"empty",site.queued?"Use spare after burnout":"Queue a carried beam");
                 const char *step=!r.received?(site.carryingWood?"J Deliver beam":"2 Oak then G Gather beam"):
                     r.handMask?"J Load firebox":r.benchMask?"J Take stick":r.billet?"J Split billet":
                     r.made<Timber::count?"J Saw billet":"Beam processed";
@@ -299,6 +349,7 @@ public:
             site.carryingRock?"7 / 8 Piers    Y Place earth    1 Dig site    Y Return to stock":
             "1 Dig site    X Dig    Y Take earth    R Restore      2 Oak    C Axe x4    L Leaves    2 then G Gather";
         line(14,424,sand,"%s",guide);
+        if(f->millCount)line(14,394,mint,"F1 Mill    F2 Next mill    %s",f->carryingWater?"9 Cistern then G Deliver 250 mL":"T Collect water at a mill");
         if(f->admin)line(14,454,sand,"%s","Host    P Pause    N Step    B Wind    F5 Save    F9 Load");
         line(14,484,cream,"%s","3 River    F Fill    T Recover    4 Overlook    5 Workshop    6 Range    7 / 8 Piers    9 Cistern");
         line(14,514,mint,"%s","WASD Fly    E / Q Up or down    Shift Fast    Drag to look    F3 Stats    H Hide    F10 Laboratory    Esc Menu");

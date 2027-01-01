@@ -182,7 +182,7 @@ struct World {
     bool refuel();
     save::Bytes saveCabin(Vec origin = {}) const;
     static World loadCabin(std::span<const std::uint8_t>, Vec eye, Style,
-                           std::optional<Vec> lot = {});
+                           std::optional<Vec> lot = {}, unsigned deliveredQuarters = 0);
     static constexpr Profile profile{.075, 24., .12};
     static constexpr Combustion hearthModel{.145, .18, fullWatts, .065, fuelOxygenRate};
     Combustion combustion() const {

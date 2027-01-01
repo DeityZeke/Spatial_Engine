@@ -45,6 +45,7 @@ struct WorldImage final {
     using Ptr=std::shared_ptr<const WorldImage>;
     static constexpr size_t limit=6*1024*1024;
     static bool supports(const Terrain &);
+    static bool reuseStand(const Terrain &current,Terrain &replacement);
     static Ptr capture(const Terrain &,bool headers=false);
     static void refresh(LocalFields &,const Terrain &,bool liquid,bool leaves,bool detail=true,
                         Settled *sameGeneration=nullptr);

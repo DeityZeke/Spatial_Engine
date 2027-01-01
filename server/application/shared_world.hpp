@@ -3,6 +3,7 @@
 #include "causal_schedule.hpp"
 #include "stations.hpp"
 #include "river_workshop.hpp"
+#include "river_mill.hpp"
 #include "size_comparison.hpp"
 #include <atomic>
 #include <condition_variable>
@@ -17,12 +18,12 @@ namespace shared {
 using Id=std::uint64_t;
 using Image=std::shared_ptr<const WorldImage>;
 inline constexpr unsigned capacity=16,backlog=64;
-inline constexpr unsigned protocol=6,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,recipe=0x52563131;
+inline constexpr unsigned protocol=7,saveVersion=1,stationSaveVersion=2,workshopSaveVersion=3,millSaveVersion=4,recipe=0x52563131;
 enum class Action : unsigned {
     plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn,
     suspend,resume,visit,operate,
     workshop,bench,leftPier,rightPier,cistern,gather,timber,stone,process,ignite,door,damper,sash,dose,valve,cup,decant,
-    comparison,inspectSize
+    comparison,inspectSize,mill,millNext,gate,brake,loadMill,clutch,collect,deliver,advanceMill,previewMills
 };
 enum class Verdict : unsigned {
     accepted,stale,duplicate,invalid,unavailable,conflict,denied,limited,failed
@@ -42,6 +43,8 @@ struct Command {
     Terrain::Cell cell{};
     Id target{};
     unsigned phase{};
+    // An embedded Studio request only. No wire representation.
+    std::shared_ptr<const std::vector<RiverMill::Definition>> draft{};
 };
 struct Receipt {
     Id generation{},sequence{};
@@ -67,6 +70,9 @@ struct Frame {
     Measurement sample;
     Readings readings;
     WorkshopView workshop;
+    RiverMill::View mill;
+    unsigned millCount{},millIndex{},millRevision{};
+    bool millVisible{},carryingWater{},waterWaiting{},authoring{};
 };
 struct Delivery {
     std::shared_ptr<const Frame> frame;
@@ -109,6 +115,7 @@ struct Options {
     unsigned publicationHz=20;
     bool regional=true; // full-image observer benchmark control
     bool laboratories=true;
+    bool studio{},initialMills=true;
 };
 struct Metrics {
     Id ticks{},physical{},captures{},frames{},plans{},projections{},commands{},accepted{},rejected{};
@@ -116,6 +123,7 @@ struct Metrics {
     unsigned population{};
     double stepUs{},captureUs{},maxUs{};
     Id waterCopies{},waterDeferred{};
+    double readUs{},recordsUs{},terrainUs{},standUs{},ownersUs{},prepareUs{};
 };
 class Authority {
     struct Seat {
@@ -135,6 +143,17 @@ class Authority {
     Options options;
     std::unique_ptr<Terrain> land;
     std::unique_ptr<RiverWorkshop> workshop;
+    struct Mill {
+        RiverMill owner;
+        unsigned revision{};
+        bool flask{};
+        Id carrier{}; // a lease on the flask, never another volume
+    };
+    std::vector<Mill> mills;
+    unsigned closest(Vec) const;
+    bool blocked(Vec,Vec) const;
+    Verdict hydraulics(Seat &,const Command &);
+    void preview(Seat &,std::span<const RiverMill::Definition>,unsigned);
     std::unique_ptr<Laboratory> labs=std::make_unique<Laboratory>();
     std::vector<Seat> seats;
     Id generation=1,revision=1,serial{},nextId=1;
@@ -196,6 +215,7 @@ public:
     void move(const Walker &,int ahead,int right,int up,bool fast);
     bool act(Action,Terrain &,const Walker &);
     bool inspectSize(unsigned choice,const Walker &);
+    bool previewMills(std::vector<RiverMill::Definition>,unsigned selectedIndex,const Walker &);
     bool visit(unsigned index,Terrain &,const Walker &);
     bool operate(int key,Terrain &,const Walker &);
     const Link &channel() const {return link;}

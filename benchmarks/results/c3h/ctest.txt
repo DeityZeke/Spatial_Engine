@@ -1,0 +1,31 @@
+Test project Spatial_Engine/build-h
+      Start  22: shared_stations
+      Start  28: river_workshop
+      Start  29: mill_session
+ 1/13 Test  #29: mill_session .....................   Passed    9.17 sec
+      Start  17: shared_session
+ 2/13 Test  #28: river_workshop ...................   Passed   10.94 sec
+      Start  18: shared_history
+ 3/13 Test  #22: shared_stations ..................   Passed   15.47 sec
+      Start  30: lab_transactions
+ 4/13 Test  #18: shared_history ...................   Passed    5.51 sec
+      Start  16: world_image
+ 5/13 Test  #17: shared_session ...................   Passed    8.27 sec
+      Start  19: river_hearth
+ 6/13 Test  #30: lab_transactions .................   Passed    3.32 sec
+      Start  20: river_mill
+ 7/13 Test  #16: world_image ......................   Passed    2.93 sec
+      Start   1: source_boundaries
+ 8/13 Test   #1: source_boundaries ................   Passed    0.20 sec
+      Start 113: waterwheel
+ 9/13 Test  #20: river_mill .......................   Passed    0.83 sec
+      Start  21: voxel_mesh
+10/13 Test #113: waterwheel .......................   Passed    0.03 sec
+      Start  88: pacing
+11/13 Test  #88: pacing ...........................   Passed    0.01 sec
+12/13 Test  #21: voxel_mesh .......................   Passed    0.02 sec
+13/13 Test  #19: river_hearth .....................   Passed    2.21 sec
+
+100% tests passed out of 13
+
+Total Test time (real) =  19.66 sec

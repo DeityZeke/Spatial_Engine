@@ -7,6 +7,7 @@ namespace {
 using records::valid;
 constexpr Box pad{{-4.,-.875,-4.75},{4.5,0.,5.75}};
 constexpr Box beam{{1.05,1.,-3.8125},{1.8,1.125,-3.6875}};
+constexpr Box spare{{-3.25,0.,-4.125},{-2.5,.125,-4.}};
 constexpr Vec bench{-1.85,.9,-3.25}, latch{0,1,-.15}, range{0,.95,3.55};
 constexpr Vec centre(unsigned side){return {.8+1.25*side,.5,-3.75};}
 constexpr Box block(unsigned side){
@@ -62,6 +63,7 @@ std::vector<RiverHearth::Part> workshopParts(const WorkshopView &v) {
     for(unsigned i=0;i<2;++i)if(Geology::solid(v.blocks[i]))
         result.push_back({block(i),colours[unsigned(v.blocks[i])],8001});
     if(v.bridge)result.push_back({beam,0x04c68951,8002});
+    if(v.queued)result.push_back({spare,0x04ac6f36,8003});
     return result;
 }
 
@@ -81,7 +83,7 @@ bool RiverWorkshop::blocks(Vec from,Vec to) const {
     if(!enabled)return false;
     from=from-origin;to=to-origin;
     if(!hits({{-5,-2,-5},{5,8,6}},from,to))return false;
-    if(hits(pad,from,to) || (rail && hits(beam,from,to)))return true;
+    if(hits(pad,from,to) || (rail && hits(beam,from,to)) || (waiting && hits(spare,from,to)))return true;
     for(unsigned i=0;i<2;i++)if(pier[i].key && hits(block(i),from,to))return true;
     for(auto &p:stove->parts())if(p.color>>24!=6 && hits(p.bounds,from,to))return true;
     return false;
@@ -104,7 +106,8 @@ WorkshopView RiverWorkshop::view(Vec eye,Id player) const {
     v.busy=cart.carrier && cart.carrier!=player;
     v.carryingWood=cart.carrier==player && cart.timber;
     v.carryingRock=cart.carrier==player && cart.rock.key;
-    v.usedTimber=beamVolume*((rail!=0)+(fuel!=0)+(cart.timber!=0));
+    v.spentBeams=stove->retired();v.queued=waiting!=0;
+    v.usedTimber=beamVolume*(v.spentBeams+v.queued+(rail!=0)+(fuel!=0)+(cart.timber!=0));
     v.usedParcels=(pier[0].key!=0)+(pier[1].key!=0)+(cart.rock.key!=0);
     if(dot(eye-origin,eye-origin)>interest*interest)return v;
     v.visible=true;v.origin=origin;v.beam=fuel!=0;v.bridge=rail!=0;
@@ -121,6 +124,10 @@ void RiverWorkshop::leave(Id player) {
 bool RiverWorkshop::covers(const Terrain &land,Id key,unsigned count) {
     return key && land.timber.milledVolume(key)>=beamVolume*count;
 }
+unsigned RiverWorkshop::claimed(Id tree) const {
+    auto it=spent.find(tree);
+    return (it==spent.end()?0:it->second)+(tree==fuel)+(tree==waiting)+(tree==rail);
+}
 bool RiverWorkshop::gather(Terrain &land,Id player,Id tree,const Walker &w,unsigned expectedPieces) {
     if(!enabled || !player || serial>=UINT32_MAX-1)return false;
     if(cart.carrier) {
@@ -128,12 +135,12 @@ bool RiverWorkshop::gather(Terrain &land,Id player,Id tree,const Walker &w,unsig
         leave(player);
         return true;
     }
-    if(!tree || (rail && fuel))return false;
+    if(!tree || (rail && waiting))return false;
     auto hit=HarvestTool::pick(land,*land.stand(),w);
     if(!hit || Harvest::id(land.world().regionSeed(),land.stand()->trees.at(hit->index))!=tree)return false;
     auto it=land.timber.logs().find(tree);
     if((it==land.timber.logs().end()?0:it->second.pieces)!=expectedPieces)return false;
-    unsigned demand=1+(rail==tree)+(fuel==tree);
+    unsigned demand=1+claimed(tree);
     if(!covers(land,tree,demand)) {
         if(!hit->onLog || it==land.timber.logs().end() || !it->second.settled ||
            land.timber.milledVolume(tree,true)<beamVolume*demand ||
@@ -193,11 +200,20 @@ bool RiverWorkshop::timber(Id player,const Walker &w,std::span<const Vec> eyes) 
 }
 bool RiverWorkshop::process(Id player,const Walker &w,std::span<const Vec> eyes) {
     if(!enabled || !player || serial>=UINT32_MAX-1 || !yard(w) || !facing(w,bench,5.5,.81))return false;
-    auto next=*stove;
-    if(!fuel) {
-        if(cart.carrier!=player || !cart.timber || !next.deposit() || obstructed(next,eyes))return false;
-        fuel=cart.timber;
+    bool offering=cart.carrier==player && cart.timber;
+    if(fuel && !stove->spent() && offering) {
+        if(waiting || occupied(spare,eyes))return false;
+        waiting=cart.timber;
         cart={};
+        ++serial;
+        return true;
+    }
+    auto next=*stove;
+    if(!fuel || stove->spent()) {
+        if((!waiting && !offering) || !next.deposit() || obstructed(next,eyes))return false;
+        if(fuel)++spent[fuel];
+        if(waiting){fuel=waiting;waiting=0;}
+        else {fuel=cart.timber;cart={};}
     } else {
         using enum RiverHearth::Operation;
         auto s=stove->read();
@@ -205,6 +221,13 @@ bool RiverWorkshop::process(Id player,const Walker &w,std::span<const Vec> eyes)
         if(!next.apply(op) || obstructed(next,eyes))return false;
     }
     *stove=std::move(next);
+    reading.reset();
+    ++serial;
+    return true;
+}
+bool RiverWorkshop::deliverWater(const Walker &w) {
+    if(!enabled || serial>=UINT32_MAX-1 || w.eye.x-origin.x<=3.5 ||
+       !facing(w,{4.,1.,2.95},3.,.8) || !stove->refill())return false;
     reading.reset();
     ++serial;
     return true;
@@ -237,8 +260,12 @@ void RiverWorkshop::advance() {
 
 save::Bytes RiverWorkshop::checkpoint() const {
     records::Writer w;
-    w.put(0x314b5257); // WRK1. Carrying is an uncommitted lease on gross stock.
+    w.put(replenished()?0x324b5257:0x314b5257); // WRK2 retains all accepted beam sources.
     w.put(serial);w.wide(rail);w.wide(fuel);
+    if(replenished()) {
+        w.wide(waiting);w.put(unsigned(spent.size()));
+        for(auto [key,count]:spent){w.wide(key);w.put(count);}
+    }
     for(auto &p:pier) {
         w.wide(p.key);
         if(p.key) {
@@ -253,12 +280,26 @@ save::Bytes RiverWorkshop::checkpoint() const {
 }
 RiverWorkshop RiverWorkshop::restore(const Terrain &land,records::View bytes,Id elapsed) {
     auto r=records::openChecked(bytes);
-    valid(r.get()==0x314b5257);
+    auto tag=r.get();
+    valid(tag==0x314b5257 || tag==0x324b5257);
     RiverWorkshop next(land);
     next.serial=r.get();
     valid(next.enabled && next.serial);
     auto a=next.rail=r.wide(),b=next.fuel=r.wide();
-    valid((!a || covers(land,a,1+(a==b))) && (!b || covers(land,b,1)));
+    Id total=0;
+    if(tag==0x324b5257) {
+        next.waiting=r.wide();
+        valid(!next.waiting || b);
+        auto n=r.get();valid(n<=land.timber.entries().size());
+        for(unsigned i=0;i<n;++i) {
+            auto key=r.wide();auto count=r.get();
+            valid(key && count && next.spent.emplace(key,count).second);
+            total+=count;
+        }
+        valid(total<=next.serial && total<UINT32_MAX-4);
+    }
+    for(auto key:{a,b,next.waiting})if(key)valid(covers(land,key,next.claimed(key)));
+    for(auto [key,count]:next.spent)valid(covers(land,key,next.claimed(key)));
     for(auto &p:next.pier) {
         p.key=r.wide();
         if(!p.key){valid(!a);continue;}
@@ -270,6 +311,7 @@ RiverWorkshop RiverWorkshop::restore(const Terrain &land,records::View bytes,Id 
     }
     valid(!next.pier[0].key || !next.pier[1].key || next.pier[0].cell!=next.pier[1].cell);
     next.stove=RiverHearth::restore(r.rest);
+    valid(next.stove->retired()==total && next.replenished()==(tag==0x324b5257));
     valid(next.stove->received()==bool(b) && next.stove->read().ticks<=elapsed);
     return next;
 }

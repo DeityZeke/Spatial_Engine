@@ -26,6 +26,14 @@ The private menu requests a suspension through the command queue. Closing the me
 
 The default save root is `%LOCALAPPDATA%\SpatialEngine\Saves`. For isolated runs, `ASLW_SAVE_DIR` overrides `SPATIAL_SAVE_DIR`. Embedded and listen sessions use `Terrain\shared-grid.srv` or the historical mesh slot `Terrain\shared-mesh.srv`. Server.cmd uses `Terrain\dedicated.srv`. Give each writer its own slot. The client stores preferences in `%LOCALAPPDATA%\SpatialEngine\client.ini` or in `client.ini` under the override root. Preferences never enter the world checkpoint.
 
+## Development tools
+
+- [Studio.cmd](../Studio.cmd) or `Play.cmd --studio` opens the local mill editor. **Tab** selects a site. Use the arrows or the minus and plus controls to change a field. **Insert** duplicates with a new identity and **Delete** removes a site. Keep one or two sites. A full plan needs a free slot before duplication. X and Z are whole metres and yaw uses quarter turns. Placement checks include terrain, existing cuts, nearby trees, spacing and drive configuration.
+- **F7** saves the draft to `Studio/river-mills.aslw` under the save root. **F8** reloads it. **F6** enters play or returns to the editor. Every accepted preview starts a fresh test world. F5 and F9 during test play use `Studio/test.srv`. Returning to the draft discards unsaved test history. Neither file replaces the ordinary player save. [Mill authoring commands](../game/gameplay/River_mill.md#authoring-workflow) use the same checked definitions.
+- [MakeVoxelObject.cmd](../MakeVoxelObject.cmd) opens the [mesh import and voxel editor](Make_Voxel_Object.md). Exported MVX assets are development files. Importing a mesh grants no live material stock.
+
+In ordinary new games press **F1** for the first [watermill](Shared_Riverlands.md#watermills) or **F2** to cycle. F10 retains the controlled experiments.
+
 ## Ordinary workshop
 
 Use **5–9** from ordinary play on all host types. [Shared Riverlands](Shared_Riverlands.md#river-workshop) lists the oak, supports, range and cistern sequence. It works with laboratories disabled. Installed stock survives F9 and a detached observer. A temporary carry reservation expires on departure from the server or world replacement. The application builds the distant horizon from pristine recipe data even when the first server frame already contains edits. Near terrain uses the received edits.

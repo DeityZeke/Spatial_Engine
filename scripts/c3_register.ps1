@@ -230,6 +230,13 @@ foreach($family in $families.Keys){
         }elseif($ordinary -eq 'Shared subset'){
             $physical=$save=$remote='P1'
         }
+        if($id -in 'HYD-01','HYD-02','HYD-03','HYD-04','HYD-05'){
+            $ordinary='Mill'
+            $authority='World'
+            $physical=$save=$remote='Site'
+            $prior='Site'
+            $route="Mill / $route"
+        }
         if($id -in $installed){
             $ordinary='Workshop'
             $authority='World'
@@ -263,10 +270,11 @@ $doc=@(
     ''
     '## Workshop scope'
     ''
-    'The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. This brings ordinary access from 25 to **35** IDs. **197** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.'
+    'The [installation](../game/gameplay/river_workshop.cpp) at 5 through 9 covers **14 bounded slices**, ten newly ordinary and four expanded. The [mills](Shared_Riverlands.md#watermills) add five more, bringing ordinary access to **40** IDs. **192** lack that evidence. No whole capability has production qualification. See [the report](Consolidation_Report.md) for the ledger, independent controls and omissions.'
     ''
     '- World and Site mean only the installed path. The final three columns track physical participation, restoration and remote access for ordinary play. Session and P1 retain earlier subset evidence. N/A marks displays with no persistent physical identity, host operations with no body to install and ephemeral observer or network work that cannot be restored as world state. Open includes unassessed cases. Trial experiments have separate persistence and host controls. Combined Site is the [common-world test](../tests/river_workshop.cpp) plus [owner checks](../tests/river_hearth.cpp) and [graphical route](../tests/Workshop.ps1).'
     '- LAND-03/25/26/27 cover fitted terrain, intact excavation and the felled oak. MAT-06 covers saw, splitting and a finite charge. HEAT-04/09 cover exchange and the fixed range. FIRE-01/02/04/05 cover the local shaft, layers, tracer and restricted burn. WATER-02/04/05 cover pan, cup transfer and gravity discharge. Site does not certify moving a hot pan, pane runoff, regional atmosphere or general construction.'
+    '- HYD-01 through HYD-05 cover the installed gate, fixed gearing, loaded shaft, discrete rack coupling and delayed race. See [native controls](../tests/river_mill.cpp), [authority](../tests/mill_session.cpp) and [desktop checks](../tests/RiverMills.ps1). The two equal-area tanks use a fixed race delay and a mean jet. Governors, arbitrary networks and general race geometry remain outside this scope.'
     ''
     '## Reading each family'
     ''
@@ -290,7 +298,7 @@ $doc=@(
     ''
     'All stations support private, listen and dedicated hosts with lab access enabled. The Trial number is the stable save and wire ID. See the [station guide](../game/laboratories/README.md) for physical boundaries, checkpoints, restrictions and resets.'
     ''
-    "Of the $($places.Count) original trials, **$($domainTrials.Count) Controlled** are intentionally bounded physical comparisons, **$($diagnosticTrials.Count) Diagnostic** probe algorithms, geometry, publication or workload, and **$($places.Count-$domainTrials.Count-$diagnosticTrials.Count) Instrument** expose physical experiments still awaiting installation. Classification follows primary purpose. All retain their instrument display. The one installed workshop is additional, outside F10."
+    "Of the $($places.Count) original trials, **$($domainTrials.Count) Controlled** are intentionally bounded physical comparisons, **$($diagnosticTrials.Count) Diagnostic** probe algorithms, geometry, publication or workload, and **$($places.Count-$domainTrials.Count-$diagnosticTrials.Count) Instrument** expose physical experiments still awaiting installation. Classification follows primary purpose. All retain their instrument display. The installed workshop remains separate. F10 also offers two watermill bookmarks alongside the original controlled fixtures."
     ''
     '| Section | Trial | Station | X, Z | Related IDs | Controls | Purpose |'
     '|---|---|---|---|---|---|---|'

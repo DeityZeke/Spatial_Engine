@@ -1,0 +1,10 @@
+operation,samples,p50_us,p95_us,p99_us,max_us,alloc_requests,requested_bytes
+pair_held,4096,0,0.1,0.1,0.1,0,0
+single_active,400,1.1,1.2,1.3,2,400,1152000
+extra_copy_active,400,1.2,1.3,2.3,2.5,800,2304000
+pair_active,400,2.1,2.3,2.9,4.4,800,1728000
+pair_view,1024,0.5,0.6,0.6,3.1,0,0
+pair_collision,1024,0.3,0.3,0.3,1.1,0,0
+single_save,1024,12.3,12.6,14.2,21.5,46080,24915968
+single_restore,128,79.7,86.4,110.5,138.4,384,6681600
+pair_validate,128,171.4,181.7,197.1,197.3,0,0

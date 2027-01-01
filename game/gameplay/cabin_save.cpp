@@ -86,7 +86,7 @@ save::Bytes World::saveCabin(Vec origin) const {
     return std::move(file.data);
 }
 
-World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<Vec> lot) {
+World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<Vec> lot, unsigned deliveredQuarters) {
     records::Reader r{bytes};
     auto version = r.get();
     valid(bytes.size() <= save::maxBytes &&
@@ -141,7 +141,7 @@ World World::loadCabin(records::View bytes, Vec eye, Style style, std::optional<
     auto &m = next.moisture;
     if (version >= wet) {
         valid(next.range());
-        double expected = m.vapourKg + next.stove->water().exportedKg;
+        double expected = m.vapourKg + next.stove->water().exportedKg + .25*deliveredQuarters;
         m = {r.real(), r.real(), r.real(), r.real(), r.real(), r.real()};
         m.validate();
         auto &v = next.vessels;

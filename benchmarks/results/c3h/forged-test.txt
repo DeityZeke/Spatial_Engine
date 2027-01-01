@@ -1,0 +1,30 @@
+new world us 2.07595e+06
+idle
+tick n=360 us p50/p95/p99/max 0.2 0.2 0.3 0.3
+publish n=120 us p50/p95/p99/max 0.5 0.6 0.7 0.7
+apply n=120 us p50/p95/p99/max 0.2 0.2 0.2 0.3
+complete n=360 us p50/p95/p99/max 0.2 0.9 1.1 1.5
+one active
+tick n=360 us p50/p95/p99/max 1.3 1.4 1.5 3.2
+publish n=120 us p50/p95/p99/max 0.8 0.9 0.9 1
+apply n=120 us p50/p95/p99/max 0.2 0.2 0.3 0.3
+complete n=360 us p50/p95/p99/max 1.3 2.4 2.6 3.9
+two open gates
+tick n=360 us p50/p95/p99/max 1.3 2.4 2.5 2.8
+publish n=120 us p50/p95/p99/max 0.7 1 1.1 1.1
+apply n=120 us p50/p95/p99/max 0.2 0.3 0.3 0.3
+complete n=360 us p50/p95/p99/max 2.2 3.6 3.7 3.9
+tap and mill
+tick n=240 us p50/p95/p99/max 8.3 9.5 11 13
+publish n=80 us p50/p95/p99/max 3.6 3.7 6.8 6.8
+apply n=80 us p50/p95/p99/max 0.1 0.2 0.2 0.2
+complete n=240 us p50/p95/p99/max 8.5 13 15.2 16.4
+save command us 3189.7
+load tick us 293540 read 3259.1 envelope and mills 382.7 terrain 284872 stand 0.6 installed owners 4769.8 prepare 246.9 client apply 1.7
+observer equality, 9 transfers, 2 authored mills
+open gate(s), active range and tap
+tick n=120 us p50/p95/p99/max 26.8 44.2 73.6 74.7
+publish n=40 us p50/p95/p99/max 2.5 4.4 5.3 5.3
+apply n=40 us p50/p95/p99/max 0.7 1.7 2 2
+complete n=120 us p50/p95/p99/max 29.4 44.2 73.7 74.7
+hot reload plate C 12.0407 pan kg 0.213375 load J 57.4681 / 131.14

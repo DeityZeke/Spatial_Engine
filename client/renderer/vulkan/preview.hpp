@@ -30,7 +30,8 @@ struct TerrainInstallation {
     struct Header {
         float origin[3],time;
         float watts,plateC,flowKg,shaftFlow;
-        float burning,pad,window,door;
+        float burning,bearingHeight,window,door;
+        float yaw[2]{},rotor[2]{},shaft[2]{},lift{},clutch{};
     } header{};
     struct Node {
         float low[3];
@@ -41,7 +42,7 @@ struct TerrainInstallation {
     static constexpr size_t capacity=2048;
     std::vector<Node> nodes;
 };
-static_assert(sizeof(TerrainInstallation::Node)==32 && sizeof(TerrainInstallation::Header)==48);
+static_assert(sizeof(TerrainInstallation::Node)==32 && sizeof(TerrainInstallation::Header)==80);
 struct Camera {
     float eye[3], time;
     float forward[3], daylight;

@@ -1,5 +1,48 @@
 # C3 implementation and qualification
 
+## C3h · Physical installations and development tools
+
+1 January 2027 · **0.1.3:0** on `c3/consolidation`, based on `4f9bf62`. The reviewed C3g commit preceded the size bench, correction and camera smoothing. This is a bounded implementation checkpoint. No promotion, merge or push.
+
+[Play](Shared_Riverlands.md#watermills) · [Mill Studio](Application_Lifecycle.md#development-tools) · [Make Voxel Object](Make_Voxel_Object.md) · [Measurements](../benchmarks/results/c3h/README.md) · [Coverage](C3_Migration.md#workshop-scope)
+
+![A working mill in Riverlands](../benchmarks/results/c3h/ui/wheel.png)
+
+New seed 3701 worlds use the [authored pair](../game/content/riverlands.mills). F1, F2 and the F10 Riverlands entries take a player to shared equipment. HYD-01 through HYD-05 now have ordinary bounded routes. The original controlled trials retain their stable identities, including separate flyweight and gearing controls. Ordinary access covers 40 of the existing 232 IDs. Full historical qualification remains open for all 232.
+
+| Measure | C3g | C3h |
+|---|---:|---:|
+| Persistent physical sites in this series | 1 workshop | 1 workshop and 2 mills |
+| IDs with ordinary access / still missing | 35 / 197 | 40 / 192 |
+| Original stations converted in place | 0 | 0 |
+| Controlled domains / instrument-only experiments / diagnostics | 52 / 55 / 30 | 52 / 55 / 30 |
+| Local historical comparisons / technical controls | 42 / 8 | 42 / 8 |
+
+The earlier trial fixtures use private stocks. They cannot refill the installed sites. The two installed wheels have independent positions, orientations, supplies, delays, inertia and loads. [The numerical records](../benchmarks/results/c3h/ledger.txt) show different work, mass in transit and stopping times. [The playthrough](../benchmarks/results/c3h/ui/README.md) includes both installations and the editor. The desktop runs used automated input with visual inspection. Owner playtesting is pending.
+
+### Authoring progress
+
+The original trial could run a delayed wheel but provided no way to place a persistent second assembly with its own supplies. We kept the native solver, added checked receiver withdrawals and introduced a plan for initial placement and configuration. We tested invalid edits and checkpoint restoration, then used the [two CLI operations](../game/gameplay/River_mill.md#authoring-workflow) to author the shipped content. The editor uses that same plan. Its [saved demonstration](../benchmarks/results/c3h/ui/studio.mills) shows how to create a third design by replacing a site in the draft. The game admits up to two at once.
+
+The local Windows release in `build-unified` contains 32 files totalling 130,933,269 bytes, including the client, service, mill definition and development tools. Blender is external. [Play.cmd](../Play.cmd) starts the game. [Studio.cmd](../Studio.cmd) and [MakeVoxelObject.cmd](../MakeVoxelObject.cmd) open the editors. The [full snapshot check](../scripts/verify_snapshot.ps1) passed for both evidence archives, the project and the supplement.
+
+| Capability | Evidence and boundary |
+|---|---|
+| Selection, placement, transforms | [Studio](../client/session/mill_studio.hpp) edits an isolated plan, checks support, clearance, identity, head and mechanical limits. Two slots, integer metres, cardinal rotations and fixed assembly topology. |
+| Duplicate, remove, configure | [The graphical test](../benchmarks/results/c3h/ui/README.md) replaced a site, changed radius, position and heading, saved, reloaded and operated the new arrangement. A preview replaces the entire disposable test world. |
+| Programmatic content | [MillPlan and mill_author](../game/gameplay/River_mill.md#authoring-workflow) created 401 at `8974ae5`. The tool cloned and tuned 402 at `85bd4d9`. The second commit changes one file, two lines added and one removed. No additional solver or game implementation. |
+| Geometry, material and export | [Mesh conversion](../benchmarks/results/c3h/voxel/README.md) produces editable full-cell MVX1 assets from seven formats. Surface and filled conversions, brush edits and fixed palette are supported. Shaped MVX input, animation, texture baking, arbitrary blueprint composition and placement in a live world are outside this tool. |
+| Administration and participants | Trusted loopback and private sessions share [host commands](../server/application/shared_world.cpp). P and F11 advance 60 real paused-world steps. [Scripted participants](../tests/mill_session.cpp) use the same client actions to compete for a flask, recover it, deliver, heat and reload. These drivers have prescribed goals and bookmarks. |
+| Persistence and reuse | [SRV1 v4](C3_Controls.md#which-reader-owns-an-older-save) carries independent instances, outstanding transfers and timber receipts. [Wire 7](Shared_Riverlands.md#runtime-contract) carries bounded readings for the nearest mill. Editor plans stay local. No ordinary player action loads a file from a client path. |
+
+### Accounting and review
+
+The [native wheel](../engine/simulation/water/waterwheel.cpp) owns both tanks, the delayed race and head released at dispatch. Each accepted withdrawal removes water and its sensible energy from the receiver and records the tank potential change. Unresolved race packets prevent pickup. Each 250 mL flask contains 0.25 kg at 12 °C. Exported mass must equal delivered mass plus pending flasks. A filled flask persists at its source on disconnection or restoration. No additional water is created for the published race strips. The workshop cup and pan use the existing discharge, interception and heat owners.
+
+The [range](../game/gameplay/River_hearth.md) still uses one active cutting pattern. A spare can wait on the rack. Only after complete consumption does the next beam replace the active pattern. Retired source counts retain gross timber claims. Combustion products and heat history stay with the native owners. The [extended workshop run](../benchmarks/results/c3h/rack.txt) reached a second ignition and restored the resulting checkpoint.
+
+The next review should stress repeated coupled loads for longer, validate intersecting interest volumes before admitting adjacent sites, examine remaining terrain reconstruction latency and retain the existing C3g trial allocation and history controls. Remaining instruments, nonstandard environments, other hydraulic topologies and full qualification belong to C3i or later. The mesh importer establishes development assets. Diegetic construction, arbitrary mechanical connections and automatic mesh-to-machine conversion are still open.
+
 ## C3g · Common-world integration and material continuity
 
 1 January 2027 · Spatial Engine **0.1.1:0** · [Play](Shared_Riverlands.md#river-workshop) · [Measurements](../benchmarks/results/c3g/README.md) · [Migration](C3_Migration.md#workshop-scope)

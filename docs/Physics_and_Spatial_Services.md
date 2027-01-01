@@ -10,6 +10,8 @@ The greater risk is promoting a lab's convenient input model to permanent world 
 
 ## Ownership at the boundary
 
+[Riverlands mills](../game/gameplay/River_mill.md) keep discharge, reserved transit head, torque and load inside the native hydraulic owner. Pickup withdraws 250 mL only after packet commitments clear. The world owns the flask until verified tank delivery. The client derives rotated parts from the same installation definitions and published phase. The [session test](../tests/mill_session.cpp) tracks outstanding water across competing pickup, disconnection and generation replacement.
+
 | Question | Owner and current interface | Required distinction |
 |---|---|---|
 | What exists here, at which address and revision? | [Domains, Rigid, GridBox and Obstacles](../engine/spatial/spatial.hpp), [pages](../engine/spatial/placement_tree.hpp), [Condensed](../engine/spatial/condensed.hpp) | A temporary array index or a tooth number is valid inside one solve. A world identity comes from the spatial owner. Never round continuous motion to the occupancy pitch. |

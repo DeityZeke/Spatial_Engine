@@ -28,6 +28,11 @@ public:
     };
     RiverHearth();
     bool deposit();
+    bool refill();
+    bool spent() const {return delivered && world.wood.number(Timber::Place::spent)==Timber::count;}
+    unsigned retired() const {return completed;}
+    unsigned waterReceipts() const {return incoming;}
+    static constexpr double capacityKg=1000.*(.078125*.625*.125);
     bool apply(Operation);
     void advance();
     bool active() const {return scheduled;}
@@ -42,6 +47,7 @@ private:
     struct Fixture;
     World world;
     bool delivered{},scheduled{};
+    unsigned completed{},incoming{};
     std::uint64_t clock{};
     std::shared_ptr<const Fixture> fixture;
     void rebuild();

@@ -11,6 +11,8 @@
 
 ## 1. Purpose and status
 
+**C3h bounded decision.** [MillPlan](../game/gameplay/river_mill_author.cpp) is the shared typed authoring boundary for a fixed installation family. A saved plan defines initial conditions. The [authority](../server/application/shared_world.cpp) owns separate instances and persists full configuration alongside native history. The embedded Studio accepts validated replacement plans for its disposable world. Live network commands carry no draft, path or executable content. The [two-site test](../tests/mill_session.cpp) checks conservation and controller isolation. Adjacent installations, unrestricted blueprints and general-purpose editor schemas remain open.
+
 [P1 runtime trial](Shared_Riverlands.md) uses a single simulation writer with typed commands, immutable observations and per-connection application acknowledgement. The in-process path passes references. The dedicated path uses trusted local TCP with bounded frames. Keep the direct observer comparison and scheduled physical reference. [Session evidence](../benchmarks/results/P1_Sessions.md) leaves public deployment, regional replication and broad parallel scheduling open.
 
 This register distinguishes the design constraints already stated in master v0.3 from implementation choices that require evidence. No implementation-level architecture decision is marked accepted merely because a candidate appears in the master or a companion document. Recorded [workload results](../benchmarks/results/README.md) inform the open decisions. The decision IDs and priority/order below are proposed organizational choices to help begin development, not finalized selections.

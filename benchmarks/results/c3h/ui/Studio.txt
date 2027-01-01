@@ -1,0 +1,37 @@
+[studio]
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Application cap 60, presentation fifo
+UI --studio
+UI Generation 1
+UI Generation 2
+UI Result Preview mills OK
+UI Mill id=401 revision=0 visible=1 index=0 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Mill id=401 revision=0 visible=1 index=0 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 3
+UI Result Preview mills OK
+UI Generation 4
+UI Result Preview mills OK
+UI Mill id=401 revision=0 visible=1 index=0 count=1 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-298 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 5
+UI Result Preview mills OK
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=740 yaw=0 x=-480 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 6
+UI Result Preview mills OK
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=0 x=-480 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 7
+UI Result Preview mills OK
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-480 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 8
+UI Result Preview mills OK
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-479 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-479 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Generation 9
+UI Result Preview mills OK
+UI Generation 10
+UI Result Preview mills OK
+UI Generation 11
+UI Result Preview mills OK
+UI Mill id=403 revision=0 visible=1 index=1 count=2 editing=1 studio=1 paused=0 gate=0 brake=0 load=1 clutch=0 ticks=0 radius=750 yaw=90 x=-479 z=-106 sourceG=1600000 raceG=0 basinG=200000 exportG=0 angle=0 speed=0 work=0 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Result Gate OK
+UI Mill id=403 revision=1 visible=1 index=1 count=2 editing=0 studio=1 paused=0 gate=1 brake=0 load=1 clutch=0 ticks=85 radius=750 yaw=90 x=-479 z=-106 sourceG=1438532 raceG=71500 basinG=289968 exportG=0 angle=3240 speed=5191 work=29156 carrying=0 waiting=0 tankG=0 queued=0 spent=0
+UI Paused

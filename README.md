@@ -18,7 +18,11 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Build.ps1
 
 The first build obtains the pinned tools. **Single Player** starts a private Riverlands world. Fly with WASD, E and Q. Drag to aim. Try X to dig and R to restore. Press 2 for the oak, 3 for water and 1 for the hillside. F5 saves, F9 reloads and Esc opens the session menu. The game starts fresh unless you select a load path. For a saved private world use `Play.cmd --resume`.
 
+In a new world, **F1** visits a [working watermill](docs/Shared_Riverlands.md#watermills). **F2** cycles sites. Open the gate with **X**. Close it, wait for the race to empty and use **T** to collect 250 mL. **9** takes you to the cistern and **G** delivers the water.
+
 Visit the [Riverlands workshop](docs/Shared_Riverlands.md#river-workshop) with **5**. Recover two parcels and fell the oak, build a supported beam, then saw it into fuel. Use **6** for the range and **9** for the tank and tap. The workshop is part of ordinary play.
+
+For development, [Studio.cmd](Studio.cmd) edits mill definitions in a disposable world. [MakeVoxelObject.cmd](MakeVoxelObject.cmd) starts a new object or [imports a mesh](docs/Make_Voxel_Object.md) for voxelization, editing and MVX export. OBJ works directly. FBX and Blender scenes use a local Blender installation.
 
 Click **Visit size comparison** or press **0** to visit a 16 m × 16 m platform in the void. Press **9** to see the four smallest cubes together, **1–8** for individual close-ups, **Space** for the whole bench and **0** to return. See [Size comparison](docs/Shared_Riverlands.md#size-comparison).
 
@@ -28,7 +32,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.2:2** after **0.1.2:1**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.3:0** after **0.1.2:2**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

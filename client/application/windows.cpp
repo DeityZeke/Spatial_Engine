@@ -1577,7 +1577,7 @@ struct Game {
         until = GetTickCount64() + 1100;
     }
     void key(int k) {
-        if(session && k==VK_F7){muted=!muted;return;}
+        if(session && k==VK_F7 && !session->editing()){muted=!muted;return;}
         if(session && k!=VK_F3 && k!=VK_F4)return session->key(*this,k);
         if(geography && k!=VK_F2 && k!=VK_F3 && k!=VK_F4)return geographyKey(k);
         if(terrain && k!=VK_F2 && k!=VK_F3 && k!=VK_F4) return terrainKey(k);
@@ -4709,7 +4709,8 @@ int runView(Application &app,Style style,int argc,char **argv) {
         bool control=strataControl || (argc==2 && std::string_view(argv[1])=="--terrain-geo1");
         bool browser=argc==2 && std::string_view(argv[1])=="--laboratory";
         bool resumeWorld=argc==2 && std::string_view(argv[1])=="--resume";
-        bool embedded=browser || resumeWorld || (argc==2 && std::string_view(argv[1])=="--embedded");
+        bool studio=argc==2 && std::string_view(argv[1])=="--studio";
+        bool embedded=studio || browser || resumeWorld || (argc==2 && std::string_view(argv[1])=="--embedded");
         bool online=(argc==2 || argc==3) && std::string_view(argv[1])=="--connect";
         bool listen=(argc==2 || argc==3) && std::string_view(argv[1])=="--host";
         bool session=embedded || online || listen;
@@ -4767,6 +4768,8 @@ int runView(Application &app,Style style,int argc,char **argv) {
             if(session) {
                 shared::Options config;
                 config.file=g.terrainDir()/(style==Style::grid?"shared-grid.srv":"shared-mesh.srv");
+                config.studio=studio;
+                if(studio)config.file=g.terrainDir().parent_path()/"Studio"/"test.srv";
                 config.resume=resumeWorld;
                 auto port=(online || listen)?(argc==3?shared::parsePort(argv[2]):shared::defaultPort):0;
                 g.terrain=std::make_unique<Terrain>();
@@ -4781,6 +4784,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
                 g.terrain->visit(g.player,7);
                 app.progress(online?"Connecting to the local server":"Receiving the first world update");
                 app.waitForWorld(g,resumeWorld);
+                if(studio)g.session->key(g,VK_RETURN);
                 if(browser)g.menuRequest=Game::MenuRequest::laboratory;
             } else {
                 using Recipe=formations::BasinSite::Recipe;
@@ -5126,6 +5130,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
             app.progress(session?"Entering Riverlands":"Entering the comparison");
             auto configured=limiter.budget;
             app.apply(g,limiter);
+            if(studio)g.show=true;
             if(std::getenv("SPATIAL_FPS")) {
                 limiter.budget=configured;
                 g.profile.cap=limiter.label();
@@ -5255,6 +5260,20 @@ int runView(Application &app,Style style,int argc,char **argv) {
                             // desktop check has no server or save-file access.
                             auto &v=f.workshop;
                             auto &r=v.hearth;
+                            auto &m=f.mill;
+                            std::cout<<"UI Mill id="<<m.definition.id<<" revision="<<f.millRevision
+                                <<" visible="<<f.millVisible<<" index="<<f.millIndex<<" count="<<f.millCount
+                                <<" editing="<<g.session->editing()<<" studio="<<f.authoring<<" paused="<<g.terrain->paused
+                                <<" gate="<<m.gate<<" brake="<<m.brake<<" load="<<m.load<<" clutch="<<m.clutch
+                                <<" ticks="<<m.ticks<<" radius="<<std::llround(1000*m.definition.radius)
+                                <<" yaw="<<std::llround(180*m.definition.yaw/std::numbers::pi)
+                                <<" x="<<std::llround(m.definition.origin.x)<<" z="<<std::llround(m.definition.origin.z)
+                                <<" sourceG="<<std::llround(1000*m.upstreamKg)<<" raceG="<<std::llround(1000*m.transitKg)
+                                <<" basinG="<<std::llround(1000*m.downstreamKg)<<" exportG="<<std::llround(1000*m.exportKg)
+                                <<" angle="<<std::llround(1000*m.angle)<<" speed="<<std::llround(1000*m.speed)
+                                <<" work="<<std::llround(1000*m.loadJ)<<" carrying="<<f.carryingWater
+                                <<" waiting="<<f.waterWaiting<<" tankG="<<std::llround(1000*r.reservoirKg)
+                                <<" queued="<<v.queued<<" spent="<<v.spentBeams<<std::endl;
                             std::cout<<"UI Workshop revision="<<v.revision<<" visible="<<v.visible
                                 <<" rock="<<v.carryingRock<<" wood="<<v.carryingWood<<" parcels="<<v.usedParcels
                                 <<" timberL="<<std::llround(1000*v.usedTimber)
@@ -5509,7 +5528,7 @@ int play(Style style,int argc,char **argv) {
         bool direct=argc>1;
         if(direct) {
             std::string_view arg=argv[1];
-            app.interactive=arg=="--embedded" || arg=="--host" || arg=="--connect" ||
+            app.interactive=arg=="--embedded" || arg=="--host" || arg=="--connect" || arg=="--studio" ||
                             arg=="--laboratory" || arg=="--resume";
         } else app.next.event=menu;
         for(;;) {

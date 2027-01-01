@@ -253,6 +253,7 @@ void livingSites() {
 }
 
 void direct(Options config,Terrain &view) {
+    config.initialMills=false; // v1/v2 compatibility control
     Authority world(config);
     auto link=std::make_shared<Channel>(),guest=std::make_shared<Channel>();
     check(world.join(link,true) && world.join(guest));

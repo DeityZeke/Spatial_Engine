@@ -62,7 +62,8 @@ void reconnect(Options options) {
         check(guest.frame->workshop.hearth.received && guest.frame->workshop.hearth.fuelJ>0.);
     }
 }
-void exercise(Options options) {
+void exercise(Options options,bool endurance) {
+    options.initialMills=false; // preserve the historical v3 writer and corruption control
     using enum Action;
     Authority host(options);
     Seat a(host,true),b(host,false);
@@ -267,14 +268,45 @@ void exercise(Options options) {
     b.pipe->close();pump();
     check(!a.view().usedParcels && !a.view().busy);
     run(restore);
+    // A further credit from the same oak can wait while a live quarter burns.
+    run(oak);run(gather);run(workshop);run(pause);
+    auto burning=a.view().hearth;
+    check(burning.burning && burning.fuelJ>0 && burning.benchMask);
+    run(process);
+    check(a.view().queued && !a.view().carryingWood && a.view().hearth==burning &&
+          a.view().usedTimber==2*RiverWorkshop::beamVolume);
+    run(save);run(load);run(workshop);
+    check(a.view().queued && a.view().hearth==burning);
+    run(process);
+    check(a.view().queued && a.view().hearth.handMask && a.view().hearth.fuelJ==burning.fuelJ);
+    if(endurance) {
+        for(int i=0;i<30 && a.view().hearth.fireMask!=4095;++i)run(process);
+        check(a.view().hearth.fireMask==4095);
+        run(pause);
+        for(int i=0;i<550000 && host.installation().view(a.w.eye,1).hearth.burning;++i)host.tick();
+        publish();run(pause);
+        auto spent=a.view().hearth;
+        check(!spent.burning && spent.consumedKg==RiverHearth::beamKg && !spent.fireMask);
+        run(process);
+        check(!a.view().queued && a.view().spentBeams==1 && !a.view().hearth.made &&
+              a.view().hearth.plateC==spent.plateC && a.view().hearth.consumedKg==spent.consumedKg);
+        for(int i=0;i<4;++i)run(process);
+        run(bench);run(ignite);run(Action::step);
+        auto again=a.view().hearth;
+        check(again.consumedKg>RiverHearth::beamKg && again.burning);
+        run(save);run(load);run(bench);
+        check(a.view().hearth==again && a.view().spentBeams==1 &&
+              a.view().usedTimber==2*RiverWorkshop::beamVolume);
+        std::cout<<"second beam burning, consumed kg "<<again.consumedKg<<" ticks "<<again.ticks<<"\n";
+    }
 }
 }
 int main(int argc,char **argv) try {
     Options options;
-    if(argc==2){options.file=argv[1];reconnect(options);return 0;}
+    if(argc==2 && std::string_view(argv[1])!="--endurance"){options.file=argv[1];reconnect(options);return 0;}
     options.file=std::filesystem::temp_directory_path()/("c3g-world-"+std::to_string(
         std::chrono::steady_clock::now().time_since_epoch().count())+".srv");
-    exercise(options);
+    exercise(options,argc==2);
     std::filesystem::remove(options.file);
 } catch(const std::exception &e) {
     std::cerr<<e.what()<<'\n';

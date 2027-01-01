@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <numbers>
 #include <random>
@@ -67,6 +68,20 @@ void wire(const Mill &m) {
     close(start+external,gate.energy()+wheel.rotationalEnergy()+wheel.transit().headJ+
           a.frictionJ+a.stopJ+v.lossJ+wheel.independentLoadJ(),1.e-4);
 }
+void ledger(const Mill &m) {
+    wire(m);
+    const auto v=m.view();
+    const auto &body=m.body();
+    const auto &gate=body.gate();
+    std::cout<<std::setprecision(12)<<"id="<<v.definition.id<<" ticks="<<v.ticks
+             <<" upstream_kg="<<v.upstreamKg<<" race_kg="<<v.transitKg
+             <<" receiver_kg="<<v.downstreamKg<<" exported_kg="<<v.exportKg
+             <<" gate_and_columns_J="<<gate.energy()<<" race_J="<<body.transit().headJ
+             <<" rotor_J="<<body.rotationalEnergy()<<" head_J="<<v.headJ
+             <<" useful_J="<<v.loadJ<<" loss_J="<<v.lossJ
+             <<" gate_losses_J="<<gate.ledger().frictionJ+gate.ledger().stopJ
+             <<" external_J="<<gate.ledger().externalJ-body.train().ledger().rackJ<<'\n';
+}
 void continuation(const Mill &m,int n=32) {
     Mill a=m,b=Mill::restore(m.checkpoint());
     check(a.checkpoint()==b.checkpoint() && a.view()==b.view());
@@ -80,6 +95,7 @@ void continuation(const Mill &m,int n=32) {
 
 void physics(D d) {
     Mill a(d);
+    ledger(a);
     auto start=a.checkpoint();
     check(!a.active());
     run(a,10000);
@@ -106,6 +122,7 @@ void physics(D d) {
     run(braked,75);
     run(a,75);
     auto moving=a.view();
+    ledger(a);
     check(moving.speed>0 && moving.angle>0 && moving.loadJ>0 && moving.headJ>moving.loadJ);
     check(loose.view().speed>moving.speed && braked.view().speed<moving.speed);
     close(loose.view().downstreamKg,moving.downstreamKg);
@@ -117,6 +134,7 @@ void physics(D d) {
     check(a.withdraw(.25) && a.withdraw(.75));
     close(a.view().downstreamKg,stopped.downstreamKg-1);
     close(a.view().exportKg,1);
+    ledger(a);
     close(a.view().upstreamKg,stopped.upstreamKg);
     continuation(a,90);
     check(a.apply(Op::gate));
@@ -145,7 +163,7 @@ void physics(D d) {
     // The manually lifted rack also loses its own kinetic energy on
     // reaching the upper stop. That loss did not come from the jet.
     close(v.headJ+balance.body().train().ledger().impactJ,v.lossJ+v.loadJ,1.e-5);
-    wire(balance);
+    ledger(balance);
     auto rest=balance.checkpoint();
     run(balance,6000);
     check(balance.checkpoint()==rest);

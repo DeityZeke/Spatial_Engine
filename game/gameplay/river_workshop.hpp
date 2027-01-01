@@ -11,6 +11,8 @@ struct WorkshopView {
     Vec origin{};
     double usedTimber{};
     unsigned usedParcels{};
+    bool queued{};
+    unsigned spentBeams{};
     std::array<Rock,2> blocks{};
     RiverHearth::Reading hearth;
     bool operator==(const WorkshopView &) const=default;
@@ -40,6 +42,9 @@ public:
     bool stone(const Terrain &,Id player,const Walker &,Cell offered,Id material,std::span<const Vec> eyes);
     bool timber(Id player,const Walker &,std::span<const Vec> eyes);
     bool process(Id player,const Walker &,std::span<const Vec> eyes);
+    bool deliverWater(const Walker &);
+    unsigned waterReceipts() const {return stove?stove->waterReceipts():0;}
+    bool replenished() const {return waiting || !spent.empty() || waterReceipts();}
     bool operate(RiverHearth::Operation,const Walker &,std::span<const Vec> eyes);
     void advance();
     save::Bytes checkpoint() const;
@@ -57,7 +62,9 @@ private:
     std::optional<RiverHearth> stove;
     mutable std::optional<RiverHearth::Reading> reading;
     std::array<Parcel,2> pier{};
-    Id rail{},fuel{};
+    Id rail{},fuel{},waiting{};
+    std::map<Id,unsigned> spent; // retired beam credits grouped by original tree
+    unsigned claimed(Id tree) const;
     struct Cart {
         Id carrier{},timber{};
         Parcel rock{};

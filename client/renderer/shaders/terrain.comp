@@ -72,7 +72,9 @@ layout(std430,binding=2) readonly buffer Indicators {
 #ifdef SHARED_SURVEY
     vec3 siteOrigin; float siteTime;
     float watts,plateC,flowKg,shaftFlow;
-    float burning,sitePad,sashOpen,doorOpen;
+    float burning,bearingHeight,sashOpen,doorOpen;
+    vec2 millYaw,rotorAngle,shaftAngle;
+    float gateLift,millClutch;
     SiteNode parts[];
 #endif
 };
@@ -657,6 +659,7 @@ float lampVisibility(vec3 p,vec3 n,vec3 dir,float dist) {
 #ifdef SHARED_SURVEY
 #include "instrument.glsl"
 #include "workshop.glsl"
+#include "mill.glsl"
 #include "comparison.glsl"
 #endif
 vec3 windMarks(vec3 colour,vec3 d,float hit) {
@@ -1413,7 +1416,10 @@ void main(){
 #ifdef SHARED_SURVEY
         // Finish subpixel coverage of the distant ridgeline before
         // introducing nearby silhouettes, including the other players.
-        if((reserved>>2)>0u)c=workshopSurface(c,normalize(ray),depth);
+        if((reserved>>2)>0u) {
+            if(bearingHeight>0.)c=millSurface(c,normalize(ray),depth);
+            else c=workshopSurface(c,normalize(ray),depth);
+        }
         if(samples>0u)c=windMarks(c,normalize(ray),depth<0.?1e6:depth);
 #endif
 #ifdef SURVEY_RAYS

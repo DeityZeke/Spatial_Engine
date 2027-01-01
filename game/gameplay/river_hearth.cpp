@@ -7,6 +7,7 @@ namespace {
 using Place = Timber::Place;
 using records::valid;
 constexpr unsigned version=0x31485252; // RRH1
+constexpr unsigned replenished=0x32485252; // RRH2
 static_assert(std::is_nothrow_move_assignable_v<RiverHearth>);
 
 const World &installation() {
@@ -90,7 +91,7 @@ Timber appearance(const RiverHearth::Reading &r) {
     return result;
 }
 
-void validateInstallation(const World &w,bool received,bool active,std::uint64_t ticks) {
+void validateInstallation(const World &w,bool received,bool active,std::uint64_t ticks,unsigned completed,unsigned incoming) {
     const auto &kit=installation();
     valid(w.range() && !w.stove->forge() && !w.panel && !w.starterJ && !w.rack && !w.lit &&
           !w.raining && w.windy && !w.reversed && w.day && !w.canopy && !w.fixedCooling &&
@@ -103,13 +104,14 @@ void validateInstallation(const World &w,bool received,bool active,std::uint64_t
     for(int i=0;i<4;++i) valid(w.stove->bounds(i)==kit.stove->bounds(i));
     validateOrder(w.wood,received);
     const auto &air=w.airState;
-    double burnSeconds=w.wood.consumedKg()*Timber::yield/World::fullWatts;
+    valid(!completed || received);
+    double burnSeconds=(completed*RiverHearth::beamKg+w.wood.consumedKg())*Timber::yield/World::fullWatts;
     auto close=[](double a,double b) {return std::abs(a-b)<=1.e-8*(1+std::abs(b));};
     const auto &tank=w.vessels.reservoir;
     const double lower=WaterKit::initialKg-kit.vessels.drainable();
     const auto aperture=WaterKit::throat.hi-WaterKit::throat.lo;
     double maxRate=1000*.62*aperture.x*aperture.z*std::sqrt(2*9.81*(WaterKit::tank.hi.y-WaterKit::throat.lo.y));
-    valid(tank.kg<=WaterKit::initialKg && tank.kg>=lower-1.e-8 &&
+    valid(tank.kg<=std::min(RiverHearth::capacityKg,WaterKit::initialKg+.25*incoming) && tank.kg>=lower-1.e-8 &&
           w.vessels.dischargeRate<=maxRate &&
           close(tank.joules,tank.kg*WaterKit::initialJ/WaterKit::initialKg));
     valid(close(air.seconds,double(ticks)*World::step) && burnSeconds<=air.seconds+1.e-7 &&
@@ -130,6 +132,8 @@ void validateInstallation(const World &w,bool received,bool active,std::uint64_t
         cold.burning=w.burning;
         cold.vessels.valve=w.vessels.valve;
         cold.vessels.slots=w.vessels.slots;
+        cold.vessels.reservoir.kg+=incoming*.25;
+        cold.vessels.reservoir.joules+=incoming*.25*12*WaterPool::specificHeat;
         cold.wood=w.wood;
         for(unsigned n=w.stove->remaining();n<Hearth::doses;++n) valid(cold.stove->pour());
         valid(w.saveCabin()==cold.saveCabin());
@@ -156,11 +160,24 @@ void RiverHearth::rebuild() {
 }
 
 bool RiverHearth::deposit() {
-    if(delivered) return false;
+    if(delivered && (!spent() || completed==UINT32_MAX))return false;
     auto next=*this;
+    if(delivered) {
+        ++next.completed;
+        next.world.wood=Timber{};
+    }
     next.delivered=true;
     next.rebuild();
     *this=std::move(next);
+    return true;
+}
+
+bool RiverHearth::refill() {
+    if(incoming==UINT32_MAX)return false;
+    auto tank=world.vessels.reservoir;
+    if(tank.kg+.25>capacityKg || tank.receive({.25,.25*12*WaterPool::specificHeat},capacityKg).kg)return false;
+    world.vessels.reservoir=tank;
+    ++incoming;
     return true;
 }
 
@@ -237,7 +254,7 @@ RiverHearth::Reading RiverHearth::read() const {
         if(place==Place::fire) r.fireMask|=1u<<i;
     }
     r.doses=world.stove->remaining();
-    r.consumedKg=world.wood.consumedKg();
+    r.consumedKg=completed*beamKg+world.wood.consumedKg();
     r.fuelJ=world.fuelJ();
     r.plateC=world.stove->temperature(Hearth::plate);
     const auto &room=world.airState.room;
@@ -307,7 +324,8 @@ std::vector<RiverHearth::Part> RiverHearth::waterGeometry(const Reading &r) {
 
 save::Bytes RiverHearth::checkpoint() const {
     records::Writer w;
-    w.put(version);
+    w.put(completed || incoming?replenished:version);
+    if(completed || incoming){w.put(completed);w.put(incoming);}
     w.put(delivered);
     w.put(scheduled);
     w.wide(clock);
@@ -319,15 +337,20 @@ save::Bytes RiverHearth::checkpoint() const {
 
 RiverHearth RiverHearth::restore(records::View bytes) {
     auto r=records::openChecked(bytes);
-    valid(r.get()==version);
+    auto tag=r.get();
+    valid(tag==version || tag==replenished);
+    RiverHearth next;
+    if(tag==replenished) {
+        next.completed=r.get();next.incoming=r.get();
+        valid(next.completed || next.incoming);
+    }
     auto received=r.get(),active=r.get();
     valid(received<=1 && active<=1);
-    RiverHearth next;
     next.delivered=received!=0;
     next.scheduled=active!=0;
     next.clock=r.wide();
-    next.world=World::loadCabin(r.rest,Walker{}.eye,Style::grid,Vec{});
-    validateInstallation(next.world,next.delivered,next.scheduled,next.clock);
+    next.world=World::loadCabin(r.rest,Walker{}.eye,Style::grid,Vec{},next.incoming);
+    validateInstallation(next.world,next.delivered,next.scheduled,next.clock,next.completed,next.incoming);
     valid(std::ranges::equal(r.rest,next.world.saveCabin()));
     next.rebuild();
     return next;

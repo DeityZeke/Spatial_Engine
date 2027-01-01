@@ -275,6 +275,7 @@ vec3 plantSurface(vec3 ray,inout float depth,vec3 behind) {
                     // Omit decorative shoots through the floor and paving.
                     if(seen && (reserved>>2)>0u) {
                         vec2 local=eye.xz+ray.xz*hit-siteOrigin.xz;
+                        if(bearingHeight>0.)local=mat2(millYaw,-millYaw.y,millYaw.x)*local;
                         if(all(greaterThanEqual(local,parts[0].lo.xz)) && all(lessThan(local,parts[0].hi.xz)))
                             seen=false;
                     }

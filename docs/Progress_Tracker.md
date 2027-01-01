@@ -4,7 +4,7 @@
 
 **[Complete capability matrix](Capability_Progress.md)** · [Research experiments](research/Comparative_Research_Register.md#experiment-status) · [Current work](todo/Consolidation_and_Integration_Plan.md) · [Play](../games/README.md) · [Audit](Documentation_Audit.md)
 
-1 January 2027 · **0.1.1:0** adds one [ordinary workshop](Shared_Riverlands.md#river-workshop). Ordinary coverage moves from 25 to **35** bounded rows. **197** still lack that route. The [matrix](Capability_Progress.md) separates installed physics, restoration and multiplayer from earlier station checks. All **232** whole-capability qualification cells remain open.
+1 January 2027 · **0.1.3:0** adds five bounded [hydraulic machinery routes](Shared_Riverlands.md#watermills) to the previous 35. **40 of 232** IDs have some ordinary coverage and **192** remain open. All 232 full qualification cells remain open. See the [authoring progress and verification scope](Consolidation_Report.md#authoring-progress).
 
 The overview groups related behaviours and future goals. The matrix links each implementation, local check and world result separately. Its [source rows](Capability_Inventory.md#reading-the-register) include the remaining integrated tests.
 

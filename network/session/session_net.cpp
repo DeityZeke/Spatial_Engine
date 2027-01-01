@@ -40,7 +40,7 @@ Player player(Reader &r) {
 }
 bool flag(Reader &r){auto n=r.get();valid(n<=1);return n!=0;}
 int axis(Reader &r){auto n=r.get();valid(n<=2);return int(n)-1;}
-Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::inspectSize));return Action(v);}
+Action action(Reader &r){auto v=r.get();valid(v<=unsigned(Action::advanceMill));return Action(v);}
 
 // A quiet, distant installation adds nothing to the frame. Once stock has
 // moved, distant observers receive the checkout summary and edit revision.
@@ -49,7 +49,9 @@ constexpr unsigned installationFlag=1u<<31;
 void putWorkshop(Writer &w,const WorkshopView &v) {
     w.put(v.revision);
     w.put(v.visible | v.carryingWood<<1 | v.carryingRock<<2 | v.busy<<3 |
-          unsigned(std::lround(v.usedTimber/RiverWorkshop::beamVolume))<<4 | v.usedParcels<<6);
+          v.queued<<4 | v.usedParcels<<5);
+    w.put(unsigned(std::lround(v.usedTimber/RiverWorkshop::beamVolume)));
+    w.put(v.spentBeams);
     if(!v.visible)return;
     const auto &s=v.hearth;
     w.put(v.bridge | s.received<<1 | s.active<<2 | s.burning<<3 | s.door<<4 | s.flue<<5 |
@@ -67,10 +69,14 @@ WorkshopView readWorkshop(Reader &r,const Frame &frame) {
     v.revision=r.get();
     auto flags=r.get();
     v.visible=flags&1;v.carryingWood=flags&2;v.carryingRock=flags&4;v.busy=flags&8;
-    unsigned beams=(flags>>4)&3;
-    v.usedParcels=flags>>6;
+    v.queued=flags&16;
+    v.usedParcels=flags>>5;
+    unsigned beams=r.get();
+    v.spentBeams=r.get();
+    valid(v.spentBeams<=v.revision && v.spentBeams<=beams && beams-v.spentBeams>=unsigned(v.queued));
     v.usedTimber=beams*RiverWorkshop::beamVolume;
-    valid(beams<=2 && v.usedParcels<=2 && v.carryingWood+v.carryingRock+v.busy<=1 &&
+    beams-=v.spentBeams+unsigned(v.queued);
+    valid(beams<=3 && v.usedParcels<=2 && v.carryingWood+v.carryingRock+v.busy<=1 &&
           (!v.carryingWood || beams) && (!v.carryingRock || v.usedParcels));
     if(!v.visible)return v;
     v.origin=RiverWorkshop::origin;
@@ -101,8 +107,9 @@ WorkshopView readWorkshop(Reader &r,const Frame &frame) {
         *x=r.real();
         valid(*x>=0.);
     }
-    valid(s.reservoirKg<=WaterKit::initialKg && s.cupKg<=1. && s.panKg>=0. &&
-          s.consumedKg>=0 && s.consumedKg<=RiverHearth::beamKg+.000001 && s.fuelJ>=0 &&
+    valid(s.reservoirKg<=RiverHearth::capacityKg && s.cupKg<=1. && s.panKg>=0. &&
+          s.consumedKg>=v.spentBeams*RiverHearth::beamKg &&
+          s.consumedKg<=(v.spentBeams+1.)*RiverHearth::beamKg+.000001 && s.fuelJ>=0 &&
           s.fuelJ<=RiverHearth::beamKg*Timber::yield && s.oxygen>=0 && s.oxygen<=1 &&
           (!s.burning || s.active) && (v.beam || !(s.made || s.billet || s.fuelJ || s.consumedKg)));
     return v;
@@ -212,6 +219,15 @@ void receiveState(const Link &link,View bytes,const WorldBasis &decoder,Decoded 
     f->admin=flag(r);f->population=r.get();f->self=player(r);
     const auto header=r.get();
     if(header&installationFlag)f->workshop=readWorkshop(r,*f);
+    auto mill=r.get();
+    f->millCount=mill&3;f->millIndex=(mill>>2)&1;
+    f->millVisible=mill&8;f->carryingWater=mill&16;f->waterWaiting=mill&32;
+    valid(mill<64 && f->millCount<=RiverMill::capacity && (!mill || f->millIndex<f->millCount));
+    if(f->millVisible) {
+        f->millRevision=r.get();
+        f->mill=RiverMill::readView(r);
+        valid(f->mill.ticks<=f->physical && length(f->self.pose.eye-f->mill.definition.origin)<=80.00001);
+    }
     const auto station=header&~installationFlag;
     if(station) {
         f->station=stationIndex(station);
@@ -307,6 +323,11 @@ void Listener::publish(net::Peer peer,Connection &c) {
     bool workshop=f.workshop.visible || f.workshop.revision;
     w.put((f.station>=0?unsigned(stations[f.station].id):0) | (workshop?installationFlag:0));
     if(workshop)putWorkshop(w,f.workshop);
+    w.put(f.millCount | f.millIndex<<2 | f.millVisible<<3 | f.carryingWater<<4 | f.waterWaiting<<5);
+    if(f.millVisible) {
+        w.put(f.millRevision);
+        RiverMill::writeView(w,f.mill);
+    }
     if(f.station>=0) {
         const auto &s=f.sample;
         w.wide(s.steps);w.put(s.running);w.put(s.failed);

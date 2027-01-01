@@ -338,6 +338,18 @@ void burn(bool all,bool wet) {
     advance(h,1200);
     check(h.read().ticks==r.ticks+1200 && h.read().roomC<r.roomC && !h.read().smoke);
     roundTrip(h,57);
+    if(all) {
+        auto thermal=h.read();
+        check(h.spent() && h.deposit() && h.retired()==1 && !h.spent());
+        auto second=h.read();
+        check(second.plateC==thermal.plateC && second.roomC==thermal.roomC && second.ticks==thermal.ticks);
+        close(second.consumedKg,4.5);check(!second.made && !second.fireMask && !h.deposit());
+        for(auto op:{Op::saw,Op::split,Op::take,Op::load,Op::fire})check(h.apply(op));
+        advance(h,60);
+        check(h.read().consumedKg>4.5 && h.read().burning);
+        close(h.read().consumedKg+h.read().fuelJ/Timber::yield,4.875);
+        roundTrip(h,19);
+    }
     std::cout<<"burn kg="<<r.consumedKg<<" ticks="<<r.ticks<<" peak sampled room C="<<peak
              <<" evaporated kg="<<r.steamKg<<" us/tick incl checks="<<us/r.ticks<<'\n';
 }

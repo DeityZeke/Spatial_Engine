@@ -181,7 +181,9 @@ class FrontEnd {
         auto addLocations=[&] {
             auto place=[&](const char *name,int number,const char *hint) {
                 if(page==Page::locations || matches(name) || matches("Riverlands"))
-                    add(name,Event::travel,number,hint,"Riverlands    /    Press "+std::string(1,char(number))+" in the shared world");
+                    add(name,Event::travel,number,hint,"Riverlands    /    Press "+
+                        (number==VK_F1?std::string("F1"):number==VK_F2?std::string("F2"):std::string(1,char(number)))+
+                        " in the shared world");
             };
             place("Hillside",'1',"X digs a parcel. Y takes or returns the latest parcel. R restores free earth.");
             place("Oak",'2',"C four times fells the oak. Wait for the log to settle, then press 2 and G to take a beam.");
@@ -192,6 +194,8 @@ class FrontEnd {
             place("West pier",'7',"Press Y to set down or lift a full parcel of earth. Remove the beam first.");
             place("East pier",'8',"Press Y to set down or lift a full parcel of earth. Two piers support a beam.");
             place("Workshop cistern",'9',"T moves the cup. Z opens or closes the tap. Return the cup to the shelf, then 6 and F to pour.");
+            place("Watermill",VK_F1,"X gate, C brake, V clutch and L load. A finite Riverlands supply. See HYD-03 for the lab control.");
+            place("Next watermill",VK_F2,"Cycle through authored sites. T takes 250 mL after the race clears. 9 then G delivers to the cistern.");
         };
         using enum Event;
         switch(page) {

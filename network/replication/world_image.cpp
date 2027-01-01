@@ -68,6 +68,15 @@ bool WorldImage::supports(const Terrain &t) {
            !u.crown->placed() && !u.crown->excavated();
 }
 
+bool WorldImage::reuseStand(const Terrain &current,Terrain &replacement) {
+    // Stand generation uses the immutable regional recipe and unedited
+    // uplands. Never transfer cut records, live timber or a spatial cache.
+    if(replacement.population || !current.population || !supports(current) || !supports(replacement))return false;
+    const auto &a=current.ground,&b=replacement.ground;
+    if(a.regionSeed()!=b.regionSeed() || a.organic()!=b.organic() || a.layout()!=b.layout())return false;
+    replacement.population=current.population;
+    return true;
+}
 WorldImage::Ptr WorldImage::capture(const Terrain &t,bool headers) {
     return capture(t,headers,nullptr);
 }

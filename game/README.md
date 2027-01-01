@@ -2,6 +2,14 @@
 
 [Play](../docs/Application_Lifecycle.md) · [Shared laboratory guide](laboratories/README.md) · [Migration register](../docs/C3_Migration.md) · [Historical controls](../games/README.md)
 
+## Shared authoring
+
+Use existing validated operations for new content whether you are working by hand or using Codex. For a missing capability, identify its owner, extend the smallest relevant mechanism, test it, expose it through the shared tool and return to authoring the requested content with that operation. Use the CLI for repetition. Inspect visual changes in the editor and play them in the game. Provide authorized setup or stepping for important slow or rare events while preserving the actual physical path.
+
+[MillPlan](gameplay/river_mill_author.cpp) validates identity, support, stand clearance, transforms and mechanical settings for both [Studio](../Studio.cmd) and [mill_author](../tools/mill_author.cpp). Use [the recipe](gameplay/River_mill.md) to vary a placement or load. The [content diff](content/riverlands.mills) for the second site requires no solver changes. Test with [the same participant commands](../tests/mill_session.cpp) and [the Windows play check](../tests/RiverMills.ps1). Authoring initializes independent test instances. Accepted live stock belongs to a saved generation.
+
+Use [Make Voxel Object](../docs/Make_Voxel_Object.md) for new editable material cells and mesh conversion. An exported MVX retains occupancy and palette data independently of its source mesh. Model import does not confer physics or gameplay permissions. Verify the asset's dimensions and palette before using it in another definition.
+
 ## Installed example
 
 Follow [the workshop](../docs/Shared_Riverlands.md#river-workshop) from [input](../client/session/shared_play.hpp) through [host validation](../server/application/shared_world.cpp) to [parcel and timber claims](gameplay/river_workshop.cpp) and the [range owner](gameplay/River_hearth.md). Placement and the native stove consume one recovered beam in sequence. One accepted aperture controls the air, the traversable gap and the published surfaces. The client derives shapes from committed masks. It cannot spend published stock or advance the fire. Use [the common-world test](../tests/river_workshop.cpp) and [desktop route](../tests/Workshop.ps1) for the next connection.

@@ -1,11 +1,10 @@
 // Riverlands. Stackless traversal of the shared installation's local bounds
 // index. The host uses the same box extents for support and passage checks.
-uint workshopRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay) {
+uint installationRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay,uint begin,uint limit) {
     float nearClip=mode==4.?.000001:.0005;
     vec3 inv=1./mix(d,vec3(1e-7),lessThan(abs(d),vec3(1e-7)));
-    uint limit=reserved>>2;
     uint found=limit;
-    [[dont_unroll]] for(uint k=0u;k<limit;) {
+    [[dont_unroll]] for(uint k=begin;k<limit;) {
         SiteNode part=parts[k];
         vec3 a=(part.lo-o)*inv,b=(part.hi-o)*inv;
         vec3 entry=min(a,b),exitT=max(a,b);
@@ -25,6 +24,9 @@ uint workshopRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay) {
         normal=-sign(d)*(entry.x==t?vec3(1,0,0):entry.y==t?vec3(0,1,0):vec3(0,0,1));
     }
     return found;
+}
+uint workshopRay(vec3 o,vec3 d,inout float hit,out vec3 normal,bool shadowRay) {
+    return installationRay(o,d,hit,normal,shadowRay,0u,reserved>>2);
 }
 
 // Purposefully quantized like the original cabin. The material class is

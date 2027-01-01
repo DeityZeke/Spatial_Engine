@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · C3h hydraulic installations and authoring
+
+**0.1.3:0** on **c3/consolidation**. [Current report](../docs/Consolidation_Report.md) · [play and controls](../docs/Shared_Riverlands.md#watermills) · [benchmarks](../benchmarks/results/c3h/README.md). New default worlds start with two authored mills. **F1 / F2** visit them, X controls the gate, C the brake, L the independent load and V the rack clutch. After transit clears, T collects 250 mL, **9 G** delivers it. P then F11 steps the paused world by one second. WRK2 permits a waiting beam and preserves all retired source claims. SRV1 v4 carries the live installation records. Old worlds retain their earlier inventories. Peers need wire 7.
+
+Use [Studio.cmd](../Studio.cmd) for a detached draft and [MakeVoxelObject.cmd](../MakeVoxelObject.cmd) for [mesh import and editing](../docs/Make_Voxel_Object.md). OBJ loads directly. FBX, BLEND, GLB, GLTF, STL and PLY use a local Blender process. The tested portable Blender 5.1.2 is in the user's SpatialEngine tool cache. These assets do not become live stock automatically.
+
+**Permanent guidance.** Human developers and Codex use the same checked authoring operations. Extend a missing capability once, test and expose it, then create and visually inspect the requested content with the improved tool. Use CLI or API for repetition. Provide authorized ways to recreate significant slow or rare inputs. Keep gameplay transfers, administrator actions and authored initial conditions distinct. Commit `8974ae5` is the first mill checkpoint and `85bd4d9` adds the second through a content-only diff.
+
+Passed scoped native, authority, historical reader, toolbar, multiplayer and endurance checks. Existing HYD-01 through HYD-05 gain bounded ordinary routes. Keep all 232 IDs. Open work includes longer thermal and multi-site loads, residual terrain rebuild cost, adjacent placements, independent governors and integrated historical qualification. No automated merging or baseline promotion.
+
 ## 2027-01-01 · Smooth shared camera movement
 
 **0.1.2:2** addresses the owner's report of low apparent fps at the size bench. The renderer repeated the 20 Hz host pose at a 60 fps cap. [Playback](../docs/Shared_Riverlands.md#camera-movement) now interpolates local camera translation at draw time across all shared locations. Mouse aim remains live. Input changes are sent on the next step. Overview and walking share the same height. The display trades some latency for continuity. No prediction, peer marker smoothing or changes to authority, saves or wire format.

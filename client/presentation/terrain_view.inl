@@ -328,7 +328,7 @@ void drawTerrain(Game &g,Vulkan &renderer) {
         caption(x,y,s,ink);
     };
     if(g.session) {
-        if(g.session->client.frame)comparisonLink(false);
+        if(g.session->client.frame && !g.session->editing())comparisonLink(false);
         return g.session->hud(t,line);
     }
     const char *mode=t.section?"Section":t.follow?"Surface":"Flight";
