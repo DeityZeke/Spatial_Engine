@@ -57,6 +57,7 @@ public:
     double stock() const;
 
 private:
+    friend struct WorldImage;
     friend class Terrain;
     mutable std::shared_ptr<const spatial::Domains> stems;
     std::shared_ptr<const spatial::Domains> resting;

@@ -107,6 +107,8 @@ public:
     bool fullBasin=true;
     // GEO1 remains the source for the unmodified part of the world.
     const Geology &world() const {return ground;}
+    std::span<const Cell> removed() const {return cuts;}
+    bool occupies(Vec p,Cell c) const {return parcelAddress(p)==c;}
     void populate(bool regional=false,bool connected=false,unsigned seed=Geology::defaultSeed,bool organic=false,
                   Uplands::Recipe recipe=Uplands::Recipe::authored,
                   Geology::Layout layout=Geology::Layout::classic);
@@ -202,6 +204,7 @@ public:
     save::Bytes checkpoint(const Walker &) const;
     static Terrain restore(records::View,Walker &);
 private:
+    friend struct WorldImage;
     std::shared_ptr<const forest::Stand> population;
     save::Bytes landscapeRecord(const Walker &) const;
 

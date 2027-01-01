@@ -51,6 +51,7 @@ public:
     void write(spatial::records::Writer &) const;
     static LeafFall read(spatial::records::View,unsigned seed,const forest::Stand &,const Harvest &);
 private:
+    friend struct WorldImage;
     friend class Harvest;
     friend class Terrain;
     void fit(const Terrain &,LeafCloud &) const;
