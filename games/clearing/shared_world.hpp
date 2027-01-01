@@ -1,0 +1,171 @@
+#pragma once
+#include "terrain.hpp"
+#include "causal_schedule.hpp"
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <filesystem>
+#include <mutex>
+#include <thread>
+
+namespace clearing {
+struct WorldImage;
+namespace shared {
+using Id=std::uint64_t;
+using Image=std::shared_ptr<const WorldImage>;
+inline constexpr unsigned capacity=16,backlog=64;
+inline constexpr unsigned protocol=1,recipe=0x52563131; // Riverlands wild, WQ11 asset order
+enum class Action : unsigned {
+    plot,oak,water,vista,cut,restore,chop,shake,pour,recover,save,load,pause,step,turn
+};
+enum class Verdict : unsigned {
+    accepted,stale,duplicate,invalid,unavailable,conflict,denied,limited,failed
+};
+const char *name(Action);
+const char *name(Verdict);
+struct Look {
+    Id generation{},visit{},serial{};
+    double yaw{},pitch{};
+    int ahead{},right{},up{};
+    bool fast{};
+};
+struct Command {
+    Id generation{},visit{},sequence{};
+    Action action{};
+    double yaw{},pitch{};
+    Terrain::Cell cell{};
+    Id target{};
+    unsigned phase{};
+};
+struct Receipt {
+    Id generation{},sequence{};
+    Action action{};
+    Verdict result{};
+};
+struct Player { Id id{},visit{}; Walker pose; };
+struct Proof {
+    Id generation{},serial{},revision{};
+    bool operator==(const Proof &) const=default;
+};
+struct Frame {
+    Proof stamp;
+    Id tick{},physical{},debt{};
+    unsigned population{};
+    Player self;
+    bool admin{};
+    std::shared_ptr<const std::vector<Player>> nearby;
+    Image image;
+};
+struct Delivery {
+    std::shared_ptr<const Frame> frame;
+    std::vector<Receipt> receipts;
+};
+struct Inputs {
+    std::optional<Look> look;
+    std::deque<Command> commands;
+    Proof confirmed;
+};
+
+// Typed mailboxes on either side of the transport. One consumer per lane.
+// Poses replace poses. Outcomes remain queued until that consumer takes them.
+class Channel {
+    mutable std::mutex mutex;
+    Inputs pending;
+    Delivery latest;
+    std::string reason;
+public:
+    std::atomic<bool> closed{};
+    std::atomic<Id> replaced{};
+    void close(std::string message="Disconnected");
+    std::string error() const;
+    bool send(Command);
+    void steer(Look);
+    void confirm(Proof);
+    Inputs drain(unsigned count=backlog);
+    void deliver(std::shared_ptr<const Frame>,std::span<const Receipt>);
+    Delivery take();
+};
+using Link=std::shared_ptr<Channel>;
+struct Options {
+    unsigned seed=3701;
+    std::filesystem::path file;
+    bool resume{},sharedPlans=true;
+    unsigned publicationHz=20;
+};
+struct Metrics {
+    Id ticks{},physical{},captures{},frames{},plans{},projections{},commands{},accepted{},rejected{};
+    Id debt{},peakDebt{},late{},coalesced{},peakCommands{},confirmed{},reloadNs{};
+    unsigned population{};
+    double stepUs{},captureUs{},maxUs{};
+};
+class Authority {
+    struct Seat {
+        Id id{},visit=1,lastCommand{},lastLook{},expiry{};
+        Link link;
+        Walker pose;
+        Look intent;
+        bool admin{};
+        Proof proof;
+        std::vector<Receipt> receipts;
+    };
+    Options options;
+    std::unique_ptr<Terrain> land;
+    std::vector<Seat> seats;
+    Id generation=1,revision=1,serial{},nextId=1;
+    Metrics counters;
+    Image source;
+    bool dirty=true;
+    void travel(Seat &,Action);
+    Verdict execute(Seat &,const Command &);
+    void simulate();
+    void load();
+public:
+    explicit Authority(Options);
+    Authority(const Authority &)=delete;
+    bool join(Link,bool admin=false);
+    void tick();
+    void publish();
+    bool urgent() const;
+    void timing(const spatial::CausalSchedule::Stats &);
+    void save() const;
+    Metrics metrics() const {return counters;}
+    const Terrain &world() const {return *land;}
+    Id epoch() const {return generation;}
+};
+
+// A single owner loop shared by direct play and the headless listener.
+class Host {
+    Options options;
+    mutable std::mutex mutex;
+    std::condition_variable signal;
+    std::vector<std::pair<Link,bool>> admissions;
+    Metrics last;
+    std::string fault;
+    bool stopping{};
+    std::thread thread;
+    void run();
+public:
+    explicit Host(Options);
+    ~Host();
+    Link open(bool admin=false);
+    Metrics metrics() const;
+    unsigned seed() const {return options.seed;}
+    std::string error() const;
+};
+
+// The presentation copy never advances physics.
+class Client {
+    Link link;
+    Id sequence{},lookSequence{};
+public:
+    std::shared_ptr<const Frame> frame;
+    std::optional<Receipt> result;
+    explicit Client(Link pipe):link(std::move(pipe)){}
+    bool apply(Terrain &,Walker &);
+    void move(const Walker &,int ahead,int right,int up,bool fast);
+    bool act(Action,Terrain &,const Walker &);
+    const Link &channel() const {return link;}
+};
+void populate(Terrain &,unsigned seed);
+} // namespace shared
+} // namespace clearing

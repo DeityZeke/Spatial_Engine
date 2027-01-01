@@ -1,0 +1,180 @@
+#include "session_net.hpp"
+#include "world_image.hpp"
+#include <chrono>
+#include <iostream>
+#include <source_location>
+
+namespace {
+using namespace clearing;
+using namespace clearing::shared;
+using clearing::shared::Action;
+using clearing::shared::Channel;
+using Clock=std::chrono::steady_clock;
+
+void check(bool ok,std::source_location where=std::source_location::current()) {
+    if(!ok)throw std::runtime_error("shared world check "+std::to_string(where.line()));
+}
+struct Viewer {
+    Client client;
+    Terrain &t;
+    Walker w;
+    bool read(){return client.apply(t,w);}
+    void act(Action a){check(client.act(a,t,w));}
+    void expect(Action a,Verdict v=Verdict::accepted) {
+        check(client.result && client.result->action==a && client.result->result==v);
+    }
+};
+void direct(Options config,Terrain &one,Terrain &two) {
+    Authority world(config);
+    auto p=std::make_shared<Channel>(),q=std::make_shared<Channel>();
+    check(world.join(p,true) && world.join(q));
+    Viewer a{Client(p),one,{}},b{Client(q),two,{}};
+    world.publish();
+    check(a.read() && b.read());
+    check(a.client.frame->nearby==b.client.frame->nearby && a.client.frame->image==b.client.frame->image);
+    auto step=[&]{
+        world.tick();world.publish();
+        check(a.read() && b.read());
+        check(a.client.frame->image==b.client.frame->image);
+    };
+    // Simultaneous strokes against a parcel have one winner.
+    a.act(Action::cut);b.act(Action::cut);step();
+    a.expect(Action::cut);b.expect(Action::cut,Verdict::conflict);
+    check(one.removed().size()==1 && two.removed().size()==1);
+    auto original=a.client.frame;
+    b.act(Action::pause);a.act(Action::pause);step();
+    b.expect(Action::pause,Verdict::denied);
+    check(one.paused && two.paused);
+    auto paused=world.metrics().physical;
+    a.act(Action::step);step();
+    check(world.metrics().physical==paused+1);
+    a.act(Action::save);step();a.expect(Action::save);
+    b.act(Action::restore);step();b.expect(Action::restore);
+    check(one.removed().empty());
+    auto epoch=world.epoch();
+    a.act(Action::load);b.act(Action::cut);step();
+    check(world.epoch()>epoch && two.removed().size()==1);
+    b.expect(Action::cut,Verdict::stale);
+    check(world.metrics().physical==paused+1 && one.paused);
+    epoch=world.epoch();
+    auto bytes=save::read(config.file,save::Budget::largeField);
+    auto bad=bytes;bad.back()^=1;
+    save::publish(config.file,bad,nullptr,save::Budget::largeField);
+    a.act(Action::load);step();a.expect(Action::load,Verdict::failed);
+    check(world.epoch()==epoch && one.removed().size()==1);
+    save::publish(config.file,bytes,nullptr,save::Budget::largeField);
+    a.act(Action::oak);step();
+    check(a.client.frame->nearby->size()==1 && b.client.frame->nearby->size()==1);
+    a.act(Action::shake);step();a.expect(Action::shake);
+    check(two.timber.foliage.released()>0);
+    for(int i=0;i<4;++i){a.act(Action::chop);step();a.expect(Action::chop);}
+    check(two.timber.logs().size()==1 && two.timber.stock()>0.);
+    a.act(Action::water);step();a.act(Action::pour);step();
+    check(two.liquid() && two.liquid()->balance().supply<two.liquid()->capacityKg());
+    a.act(Action::save);step();a.expect(Action::save);
+    a.act(Action::recover);step();check(!two.liquid());
+    // Immutable observation survives mutation and participant retirement.
+    original->image->apply(one);
+    check(one.removed().size()==1 && !one.paused && one.timber.entries().empty());
+    p->close();q->close();world.tick();
+    auto raw=std::make_shared<Channel>();
+    check(world.join(raw));
+    world.publish();
+    auto fresh=raw->take().frame;
+    Command req{world.epoch(),fresh->self.visit,1,Action::restore};
+    req.cell={99999,-10000,0};req.phase=1;
+    check(raw->send(req) && raw->send(req));
+    req.sequence=2;req.yaw=NAN;check(raw->send(req));
+    req.sequence=4;req.yaw=0;check(raw->send(req));
+    world.tick();world.publish();
+    auto responses=raw->take();
+    check(responses.receipts.size()==4 && responses.receipts[0].result==Verdict::conflict &&
+          responses.receipts[1].result==Verdict::duplicate && responses.receipts[2].result==Verdict::invalid &&
+          responses.receipts[3].result==Verdict::invalid && world.world().removed().size()==1);
+    for(unsigned i=0;i<backlog;++i)check(raw->send(req));
+    check(!raw->send(req));
+    world.tick();
+    check(world.metrics().peakCommands==4);
+    auto output=std::make_shared<Channel>();
+    output->deliver(fresh,std::vector<Receipt>(backlog));
+    output->deliver(fresh,{responses.receipts.data(),1});
+    check(output->closed && output->take().receipts.size()==backlog);
+}
+void network(Options config,Terrain &one,Terrain &two) {
+    config.resume=true;
+    Host host(config);
+    Listener server(host,0,true);
+    auto wait=[&](auto done,std::source_location where=std::source_location::current()){
+        auto until=Clock::now()+std::chrono::seconds(30);
+        while(!done()) {
+            if(!host.error().empty())throw std::runtime_error(host.error());
+            check(Clock::now()<until,where);
+            server.service();
+        }
+    };
+    Remote first(server.port());
+    Viewer a{Client(first.channel()),one,{}};
+    wait([&]{return a.read();});
+    check(a.client.frame->admin && one.liquid() && one.timber.logs().size()==1 && one.paused);
+    Id retired{};
+    {
+        Remote other(server.port());
+        Viewer b{Client(other.channel()),two,{}};
+        wait([&]{a.read();b.read();return b.client.frame && a.client.frame->population==2;});
+        retired=b.client.frame->self.id;
+        check(!b.client.frame->admin && two.liquid() && two.timber.logs().size()==1);
+        check(server.encodes()==1);
+        // Hold the reader with no application acknowledgement through a burst.
+        auto before=host.metrics().physical;
+        a.act(Action::water);
+        wait([&]{return a.read() && a.client.result && a.client.result->action==Action::water;});
+        a.act(Action::recover);a.act(Action::pause);
+        wait([&]{a.read();return !one.paused && !one.liquid() && host.metrics().physical>=before+18;});
+        check(server.baselines()>0 && !b.client.channel()->closed);
+        wait([&]{return b.read() && !two.paused && !two.liquid() && b.client.frame->physical>=before+18;});
+        check(a.client.frame->nearby->size()==1);
+        b.act(Action::save);
+        wait([&]{return b.read() && b.client.result.has_value();});
+        b.expect(Action::save,Verdict::denied);
+        auto pos=b.w.eye;
+        b.client.move(b.w,0,0,1,false);
+        wait([&]{b.read();return b.w.eye.y>pos.y+.2;});
+        wait([&]{b.read();return b.client.frame->physical>=before+48;});
+        check(b.w.eye.y<=pos.y+1.01);
+    }
+    wait([&]{a.read();return a.client.frame->population==1;});
+    Remote again(server.port());
+    Viewer c{Client(again.channel()),two,{}};
+    wait([&]{a.read();return c.read();});
+    check(c.client.frame->self.id>retired && !c.client.frame->admin && !two.liquid());
+    // Bad recipe and fabricated acknowledgement must close only the sender.
+    for(bool badRecipe:{true,false}) {
+        net::Transport bogus;
+        auto peer=bogus.connect("localhost",server.port());
+        records::Writer w;w.put(1);w.put(protocol);w.put(recipe+badRecipe);w.put(config.seed);
+        check(bogus.send(peer,w.data));
+        if(!badRecipe) {
+            records::Writer ack;ack.put(4);ack.wide(99);ack.wide(1);ack.wide(1);
+            check(bogus.send(peer,ack.data));
+        }
+        wait([&]{
+            a.read();c.read();
+            for(auto &e:bogus.poll())if(e.kind==net::Event::disconnected)return true;
+            return false;
+        });
+    }
+    check(server.rejected()==2 && !first.channel()->closed && !again.channel()->closed);
+    auto m=host.metrics();
+    std::cout<<"ticks "<<m.ticks<<" physics "<<m.physical<<" peer acknowledgements "<<m.confirmed
+             <<" encodes "<<server.encodes()<<" baseline hits "<<server.baselines()<<" peak debt "<<m.peakDebt<<'\n';
+}
+}
+int main() try {
+    Options options;
+    options.file=std::filesystem::temp_directory_path()/("p1-session-"+std::to_string(Clock::now().time_since_epoch().count())+".srv");
+    Terrain a,b;
+    populate(a,options.seed);populate(b,options.seed);
+    direct(options,a,b);
+    network(options,a,b);
+    std::filesystem::remove(options.file);
+} catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}
