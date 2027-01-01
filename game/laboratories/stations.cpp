@@ -181,21 +181,25 @@ bool control(Model &model,int key) {
         return true;
     },model);
 }
-bool complete(const Model &model) {
-    if(auto p=std::get_if<ImpactLab>(&model))return p->resting();
-    if(auto p=std::get_if<NaturalLab>(&model))return p->beam() && p->beam()->finished();
-    if(auto p=std::get_if<ReplayStation>(&model))return p->complete();
-    return false;
+template<class T> bool finished(const T &lab) {
+    if constexpr(std::is_same_v<T,ImpactLab>)return lab.resting();
+    else if constexpr(std::is_same_v<T,NaturalLab>)return lab.beam() && lab.beam()->finished();
+    else if constexpr(std::is_same_v<T,ReplayStation>)return lab.complete();
+    else return false;
 }
-void advanceModel(Model &model,std::uint64_t steps) {
-    std::visit([&]<class T>(T &lab) {
-        if constexpr(std::is_same_v<T,Pendulum>)lab.advance(World::step);
-        else if constexpr(std::is_same_v<T,HeatLab>)lab.tick();
-        else if constexpr(std::is_same_v<T,DraftSite>) {
-            static_assert(AirField::dt==3*World::step);
-            if(!(steps%3))lab.step();
-        } else lab.advance();
-    },model);
+bool complete(const Model &model) {
+    return std::visit([](const auto &lab){return finished(lab);},model);
+}
+constexpr bool airDue(std::uint64_t steps) {
+    static_assert(AirField::dt==3*World::step);
+    return steps%3==0;
+}
+template<class T> void advanceOwner(T &lab,std::uint64_t steps) {
+    if constexpr(std::is_same_v<T,Pendulum>)lab.advance(World::step);
+    else if constexpr(std::is_same_v<T,HeatLab>)lab.tick();
+    else if constexpr(std::is_same_v<T,DraftSite>) {
+        if(airDue(steps))lab.step();
+    } else lab.advance();
 }
 
 Values sample(const WheelLab &lab) {
@@ -321,6 +325,11 @@ Values sample(const Cabin &lab) {
             w.stove->water().kg,w.firePower(lab.air)*World::fullWatts*.001,double(w.damper),double(w.opened)};
 }
 Values sample(const ReplayStation &lab) {return lab.sample();}
+Values checkedSample(const auto &lab) {
+    auto values=sample(lab);
+    for(double x:values)valid(std::isfinite(x));
+    return values;
+}
 } // namespace
 
 struct Laboratory::State {
@@ -328,9 +337,33 @@ struct Laboratory::State {
     Measurement sample;
     explicit State(Model m):model(std::move(m)) {measure();}
     void measure() {
-        auto values=std::visit([](const auto &item){return shared::sample(item);},model);
-        for(double x:values)valid(std::isfinite(x));
-        sample.values=values;
+        sample.values=std::visit([](const auto &item){return checkedSample(item);},model);
+    }
+    void advanceStaged() {
+        std::visit([&]<class T>(T &owner){
+            if constexpr(std::is_same_v<T,ReplayStation>) {
+                valid(owner.transition(0,sample));
+            } else {
+                // An inert interval changes only the relevant clocks.
+                // Both branches are nonthrowing and keep the measured values.
+                const auto steps=sample.steps+1;
+                if constexpr(std::is_same_v<T,DraftSite>) {
+                    if(!airDue(steps)){sample.steps=steps;return;}
+                } else if constexpr(std::is_same_v<T,HeatLab>) {
+                    if(owner.consumeIdleTick()){sample.steps=steps;return;}
+                }
+                // Stage only this type. Even a self-validating solver can be
+                // followed by a failed readout, so retain the old owner until
+                // every check, including completion, has succeeded.
+                T next(owner);
+                advanceOwner(next,steps);
+                auto values=checkedSample(next);
+                bool running=!finished(next);
+                static_assert(std::is_nothrow_move_assignable_v<T>);
+                owner=std::move(next);
+                sample={values,steps,running,false};
+            }
+        },model);
     }
     // Some event-scheduled owners include retained execution state whose
     // cache identity would change on copy. Keep it live in this single
@@ -351,7 +384,8 @@ struct Laboratory::State {
         }
     }
 };
-Laboratory::Laboratory() {running.reserve(stations.size());}
+Laboratory::Laboratory():Laboratory(Advancement::staged) {}
+Laboratory::Laboratory(Advancement mode):advancement(mode) {running.reserve(stations.size());}
 Laboratory::~Laboratory()=default;
 Measurement Laboratory::inspect(unsigned i) const {
     if(active.at(i))return active[i]->sample;
@@ -377,8 +411,10 @@ bool Laboratory::operate(unsigned i,unsigned key) {
                 owner->sample.running=!owner->sample.running;
                 return true;
             }
-            if(std::holds_alternative<ReplayStation>(owner->model))
-                return owner->replay(stations[i].id,int(key));
+            if(auto *p=std::get_if<ReplayStation>(&owner->model)) {
+                if(advancement==Advancement::reviewed)return owner->replay(stations[i].id,int(key));
+                return p->transition(int(key),owner->sample);
+            }
         }
         auto staged=owner?std::make_unique<State>(*owner):std::make_unique<State>(construct(stations[i].id));
         if(key==' ') {
@@ -398,12 +434,17 @@ void Laboratory::advance() {
     std::erase_if(running,[&](unsigned i) {
         auto &owner=active[i];
         try {
+            if(advancement==Advancement::staged) {
+                owner->advanceStaged();
+                return !owner->sample.running;
+            }
             if(std::holds_alternative<ReplayStation>(owner->model)) {
                 valid(owner->replay(stations[i].id));
                 return !owner->sample.running;
             }
             auto staged=std::make_unique<State>(*owner);
-            advanceModel(staged->model,++staged->sample.steps);
+            ++staged->sample.steps;
+            std::visit([&](auto &item){advanceOwner(item,staged->sample.steps);},staged->model);
             staged->measure();
             if(complete(staged->model))staged->sample.running=false;
             owner.swap(staged);

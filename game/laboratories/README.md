@@ -23,6 +23,14 @@ The [station adapters](stations.cpp) instantiate the original physical owners. F
 
 The [client instruments](../../client/ui/station_view.hpp) show measured numbers and schematic projections. Some use raw channels with unused values zero. These fixtures have no free-standing 3D bodies in the terrain and cannot collide with the visiting player. The presentation is a bounded diagnostic for the listed capabilities. The family tables distinguish this evidence from ordinary gameplay and broader qualification.
 
+## Station transactions
+
+The server advances one armed owner at a time. The normal path stages a native tick in storage for the active model, validates its readings and completion, then moves the result into place without throwing. Between 20 Hz appointments, the air and heat stations advance only the applicable clocks. These are independent local domains. Refusing one interval holds that station and allows the other owners to proceed.
+
+Bounded experiments keep the numerical solver and its scheduled work live. Their rollback point is the accepted tick and event count. A refusal discards any appended event and quarantines the working solver. Inspection and saving use the previous accepted readings and history. The next operation that needs the solver rebuilds it from that history. A failed rebuild leaves the same recovery point available.
+
+The [cost report](../../benchmarks/results/c3g/labs/README.md) compares both paths against the retained C3 control and standalone numerical owners. The remaining costs include deep copies on due native ticks and time proportional to the reconstructed simulation on recovery. These trade-offs are specific to isolated stations. Shared installations with exchanging participants need their own commit boundary.
+
 ## Save and delivery
 
 Protocol 4 adds a four-byte stable station ID to each observer frame, zero away from a station. A visit adds its accepted step count, running and failure flags, and eight finite readings. The client derives labels and diagrams locally from that single frame. No station solver runs on the observer.

@@ -714,6 +714,7 @@ struct ReplayStation::State {
     std::string_view keys;
     unsigned ticks{};
     std::vector<Event> events;
+    bool stale{};
     explicit State(Trial t):id(t),model(create(t)) {
         for(auto &s:stations)if(s.id==id)keys=s.keys;
         valid(!keys.empty());
@@ -728,16 +729,50 @@ ReplayStation &ReplayStation::operator=(const ReplayStation &s) {
 }
 ReplayStation::ReplayStation(ReplayStation &&) noexcept=default;
 ReplayStation &ReplayStation::operator=(ReplayStation &&) noexcept=default;
+void ReplayStation::materialize() const {
+    if(data->stale) {
+        auto recovered=restore(data->id,checkpoint());
+        data.swap(recovered.data);
+    }
+}
+bool ReplayStation::transition(int key,Measurement &reading) noexcept {
+    // No solver can modify the accepted input prefix. One command appends
+    // at most one event. A failed reconstruction can be retried, since
+    // reading and checkpoint() need only the committed prefix and cursor.
+    if(key && data->events.size()>=limit)return false;
+    const auto count=data->events.size();
+    const auto tick=data->ticks;
+    try {
+        if(key)valid(this->key(key));
+        else advance();
+        auto values=sample();
+        for(double value:values)valid(std::isfinite(value));
+        const bool running=reading.running && !complete();
+        reading.values=values;
+        reading.steps=data->ticks;
+        reading.running=running;
+        return true;
+    } catch(...) {
+        data->ticks=tick;
+        if(data->events.size()>count)data->events.pop_back();
+        data->stale=true;
+        return false;
+    }
+}
 bool ReplayStation::key(int k) {
     if(k<'A' || k>'Z' || data->keys.find(char(k))==std::string_view::npos ||
        data->events.size()>=limit || complete())return false;
-    data->events.reserve(data->events.size()+1);
+    // Establish storage before touching the numerical owner. Bound geometric
+    // growth by the declared number of commands in a recipe.
+    if(data->events.size()==data->events.capacity())
+        data->events.reserve(std::min<std::size_t>(limit,std::max<std::size_t>(1,2*data->events.size())));
     if(!std::visit([&](auto &trial){return trial.key(k);},data->model))return false;
     data->events.push_back({data->ticks,unsigned(k)});
     return true;
 }
 unsigned ReplayStation::steps() const {return data->ticks;}
 bool ReplayStation::complete() const {
+    materialize();
     auto &m=data->model;
     if(auto b=std::get_if<FreeBeam>(&m);b && b->age>=300)return true;
     if(auto g=std::get_if<Heap>(&m);g && g->released>=35)return true;
@@ -749,6 +784,7 @@ void ReplayStation::advance() {
     ++data->ticks;
 }
 Values ReplayStation::sample() const {
+    materialize();
     return std::visit([](auto &trial){return trial.sample();},data->model);
 }
 save::Bytes ReplayStation::checkpoint() const {
@@ -767,6 +803,7 @@ ReplayStation ReplayStation::restore(Trial id,records::View bytes) {
     unsigned ticks=r.get(),count=r.get();
     valid(ticks<=replayTickLimit(id) && count<=limit && r.rest.size()==8*count);
     ReplayStation trial(id);
+    trial.data->events.reserve(count);
     auto seek=[&](unsigned tick) {
         valid(tick>=trial.data->ticks && tick<=ticks);
         while(trial.data->ticks<tick){valid(!trial.complete());trial.advance();}

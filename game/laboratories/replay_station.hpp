@@ -9,7 +9,8 @@ unsigned replayTickLimit(Trial);
 // Samples are derived from the running mechanisms, never from a response table.
 class ReplayStation {
     struct State;
-    std::unique_ptr<State> data;
+    mutable std::unique_ptr<State> data;
+    void materialize() const;
 public:
     explicit ReplayStation(Trial);
     ReplayStation(const ReplayStation &);
@@ -19,6 +20,9 @@ public:
     ~ReplayStation();
     bool key(int);
     void advance();
+    // The station's single writer commits readings and recipe together.
+    // Zero requests a tick, otherwise the key must name a recipe control.
+    bool transition(int key,Measurement &) noexcept;
     bool complete() const;
     unsigned steps() const;
     std::array<double,8> sample() const;

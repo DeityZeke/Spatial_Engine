@@ -29,6 +29,8 @@ struct HeatLab {
     double mergedSpread = 0;
     explicit HeatLab(Style);
     void move(bool shift, bool turn);
+    // Consume a tick with no physical work. A due tick leaves state untouched.
+    bool consumeIdleTick() noexcept;
     void tick();
 };
 } // namespace clearing

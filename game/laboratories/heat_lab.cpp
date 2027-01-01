@@ -185,9 +185,18 @@ void HeatLab::move(bool shift, bool turn) {
     shifted = shift;
     turned = turn;
 }
+bool HeatLab::consumeIdleTick() noexcept {
+    if (paused)
+        return true;
+    if ((ticks + 1) % 3 == 0)
+        return false;
+    ++ticks;
+    return true;
+}
 void HeatLab::tick() {
-    if (paused || ++ticks % 3)
+    if (consumeIdleTick())
         return;
+    ++ticks;
     auto target = selected ? selected : block;
     if (selected)
         material.advance(block, {.05});

@@ -123,12 +123,18 @@ using Readings=std::array<std::string,3>;
 Readings readingsFor(unsigned index,const Measurement &);
 
 class Laboratory {
+public:
+    // Reviewed retains the C3 transaction path for matched checks.
+    enum class Advancement {reviewed, staged};
+private:
+    Advancement advancement;
     struct State;
     std::array<std::unique_ptr<State>,stations.size()> active;
     mutable std::array<std::optional<Measurement>,stations.size()> initial;
     std::vector<unsigned> running;
 public:
     Laboratory();
+    explicit Laboratory(Advancement);
     ~Laboratory();
     // No state allocation or advancement for an unstarted trial.
     Measurement inspect(unsigned index) const;
