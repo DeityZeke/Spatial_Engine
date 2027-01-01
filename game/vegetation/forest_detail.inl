@@ -243,10 +243,12 @@ struct SprayPatch {
     }
 };
 
-void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *results=nullptr) {
+void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *results=nullptr,
+                unsigned only=reed,const Outline *outline=nullptr,Sprays *ledger=nullptr) {
     auto unit=[](Vec v){return v*(1./sculpt::norm(v));};
     Blade blade,trial;
     for(unsigned species=0;species<reed;species++)for(int id=0;id<8;id++) {
+        if(only!=reed && species!=only)continue;
         SprayPatch patch(out);
         LeafCounts sink;
         auto &counts=results?(*results)[species]:sink;
@@ -262,6 +264,8 @@ void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *resul
             Vec start=centre-axis*10.,tip=centre+axis*6.;
             sculpt::Limb stem{start,tip,.65,.29};
             patch.stamp(start,tip,{1.,1.,1.},0.,[&](Vec p){return stem.distance(p);});
+            if(ledger)ledger->source.push_back({start,axis,side,16.,.65,0.,0});
+            auto parent=ledger?unsigned(ledger->source.size()):0;
             int blades=needles?17:weeping?8:6;
             for(int j=0;j<blades;j++) {
                 double f=(j+rng()*.65)/blades;
@@ -289,18 +293,21 @@ void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *resul
                 }
                 // Fitting never draws from the generator. Retried blades
                 // stay attached to their twig and cannot perturb later buds.
+                Shoot chosen{},alternate{};
                 auto pose=[&](Blade &b,double turn,double slide) {
                     b.reset();
                     Vec a=start+axis*std::clamp(f*15.+slide,0.,15.9);
                     Vec dir=unit(axis*lean+side*std::cos(roll+turn)+lift*std::sin(roll+turn));
                     Vec span=unit(cross(dir,lift+axis*tilt)),n=cross(span,dir);
+                    if(ledger)(&b==&blade?chosen:alternate)={a,dir,span,len,width,bow,parent};
                     auto margin=[&](int i){return std::abs(span[i])*(width+.87)+std::abs(n[i])*(.28*(width+.87)+.27*std::abs(bow)+1.26);};
                     Vec pad{margin(0),margin(1),margin(2)};
                     patch.stamp(a,a+dir*len,pad,ink,[&](Vec p) {
                         Vec r=p-a;
                         double u=dot(r,dir)/len,v=std::abs(dot(r,span));
                         double w=width*4*u*(1.-u);
-                        if(species==oak)w*=.87+.13*std::cos(22.*u);
+                        if(outline)w=width*outline->width(u);
+                        else if(species==oak)w*=.87+.13*std::cos(22.*u);
                         double h=dot(r,n)-.28*v-bow*u*(1.-u);
                         return std::max({v-w,std::abs(h)-(.21+.18*ramp(.43,0.,v)),-u*len,(u-1.)*len});
                     },&b);
@@ -313,6 +320,7 @@ void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *resul
                         pose(trial,sign*(needles?.43:.63),sign*(needles?.33:.89));
                         if(trial.score(spacing)<blade.score(spacing)) {
                             std::swap(trial,blade);moved=true;
+                            if(ledger)chosen=alternate;
                         }
                         if(!blade.score(spacing))break;
                     }
@@ -320,6 +328,7 @@ void bakeSprays(Words &out,Fit fit=Fit::space,std::array<LeafCounts,reed> *resul
                 }
                 if(fit>=Fit::prune && blade.crosses()){++counts.removed;continue;}
                 if(fit==Fit::sun && blade.crowded && patch.shaded(blade)){++counts.shaded;continue;}
+                if(ledger)ledger->source.push_back(chosen);
                 patch.accept(blade,counts);
             }
         }

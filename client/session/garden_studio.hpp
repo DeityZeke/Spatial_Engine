@@ -1,5 +1,5 @@
 #pragma once
-#include "botanical.hpp"
+#include "sculpted.hpp"
 #include "forest.hpp"
 
 namespace clearing::shared {
@@ -7,7 +7,14 @@ class GardenStudio {
     using Garden=botany::Garden;
     Garden garden;
     unsigned index{},camera{},role{};
-    bool bare{};
+    bool bare{},solo{};
+    unsigned mode{},choice{},close{};
+    botany::Orchard orchard;
+    unsigned visibleIndex()const{return solo?0:index;}
+    const forest::CrownModel *crown()const{
+        if(mode!=1 || garden.plants.empty() || !botany::woody(chosen().kind))return nullptr;
+        return orchard.trees.at(orchard.keys.at(visibleIndex())).get();
+    }
     double angle{};
     std::string message;
     botany::Prepared prepared{Garden{}};
@@ -24,30 +31,67 @@ class GardenStudio {
         return {id,i,132+37*i,unsigned(q[2]),0,q[0],-36,q[1]};
     }
     const botany::Recipe &chosen()const{return garden.plants.at(index);}
-    void commit(Garden g,unsigned at,bool stems) {
-        auto result=botany::Prepared(g,stems);
+    void update(Garden g,unsigned at,bool stems,unsigned next,unsigned pick,bool single,
+                std::shared_ptr<const botany::Kit> kit={}) {
+        g.validate();
+        if(g.plants.empty())single=false;
+        auto view=single?Garden{{g.plants.at(at)}}:g;
+        auto result=botany::Prepared(view,stems,next!=0);
+        botany::Orchard draft;
+        if(next){
+            if(!kit)kit=orchard.kit?orchard.kit:botany::Kit::load(AuthoredScene::folder()/"parts");
+            draft=botany::Orchard(view,kit,pick,stems,next==2,orchard);
+        }
+        if(!next)draft.kit=orchard.kit;
+        orchard=std::move(draft);mode=next;choice=pick;solo=single;
         garden=std::move(g);prepared=std::move(result);
         dirty=true;bare=stems;index=at;
     }
+    void commit(Garden g,unsigned at,bool stems) {
+        update(std::move(g),at,stems,mode,choice,solo);
+    }
 public:
+    const auto &crowns()const{return orchard.words;}
     bool active{},dirty{};
     bool visible()const{return !garden.plants.empty() && (!active || camera!=5);}
     const auto &words()const{return prepared.words;}
     void open(const std::filesystem::path &file) {
         auto bytes=save::read(file);
-        commit(Garden::read({bytes.begin(),bytes.end()}),0,false);
+        std::string text(bytes.begin(),bytes.end());
+        if(text.starts_with("GARDEN2 ")){
+            Garden g;unsigned pick;
+            auto kit=botany::Kit::read(text,g,pick);
+            update(std::move(g),0,false,1,pick,false,kit);
+        }else {
+            update(Garden::read(text),0,false,0,0,false);
+            orchard.kit.reset();
+        }
+        close=0;
         camera=0;angle=0;message="Reopened and prepared";
     }
     void move(double delta){angle+=delta;}
     Walker view(Terrain &terrain)const {
         Vec focus{4.7,.65,-2.75},offset{2.1,1.1,-3.9};
-        if(camera==1){focus={7.9,3.6,-3.8};offset={-6.3,-1.99,-16.45};}
+        if(camera==1){focus={7.9,5.2,-3.8};offset={-6.3,-3.59,-17.35};}
         if(camera==4){focus={5.05,.02,-2.77};offset={.71,.51,.35};}
         if(!garden.plants.empty()){
             auto &p=chosen();
-            if(camera==2 || camera==3){
+            if(close && botany::woody(p.kind)){
+                double scale=p.size*.01*(p.kind==botany::hazel?.185:1.);
+                focus=p.position()+Vec{0,1.32*scale,0};
+                offset=Vec{-1.8,.15,-.65}*scale;
+                if(close==2)if(auto m=crown()){
+                    auto tip=m->source.at(size_t(m->report.limbs)).start;
+                    for(auto &part:m->source)if(part.role==forest::Bough::spray && part.start.x<tip.x)tip=part.start;
+                    double a=p.yaw*.017453292519943295;
+                    auto turn=[&](Vec v){return Vec{v.x*std::cos(a)-v.z*std::sin(a),v.y,v.x*std::sin(a)+v.z*std::cos(a)};};
+                    focus=p.position()+turn(tip-Vec{80,12,80})*(scale/16.);
+                    offset=turn(Vec{-.67,.12,-.17})*scale;
+                }
+            }else if(camera==2 || camera==3){
                 constexpr double heights[]{7.4,10.,8.5,.56,.56,.42,.94,.58,1.68};
-                double h=heights[p.kind]*p.size*.01;
+                constexpr double tall[]{10.06,12.44,12.81};
+                double h=(p.kind<=botany::birch && (mode || solo)?tall[p.kind]:heights[p.kind])*p.size*.01;
                 focus=p.position()+Vec{0,h*(camera==2?.48:.78),0};
                 offset=(camera==2?Vec{-1.39,.03,-.52}:Vec{-.465,.12,-.28})*h;
                 if(p.kind==botany::birch){
@@ -74,10 +118,23 @@ public:
         try {
             message.clear();
             if(k=='B'){active=false;return;}
-            if(k=='C'){camera=(camera+1)%6;angle=0;return;}
+            if(k=='M'){
+                update(garden,index,false,(mode+1)%3,choice,solo);
+                if(close==2)close=0;
+                return;
+            }
+            if(k=='U'){update(garden,index,bare,mode,choice,!solo);return;}
+            if(k=='K'){
+                update(garden,index,false,1,choice,solo,botany::Kit::load(AuthoredScene::folder()/"parts"));
+                message="Reloaded shelf parts";return;
+            }
+            if(k=='P'){update(garden,index,false,1,(choice+1)%4,solo);return;}
+            if(k=='T'){camera=2;angle=0;close=(close+1)%(mode==1?3u:2u);return;}
+            if(k=='C'){close=0;camera=(camera+1)%6;angle=0;return;}
             if(k=='I'){
                 if(garden.plants.empty())return;
-                auto start=prepared.words[1+index*8+6];
+                if(crown()){role=(role+1)%5;return;}
+                auto start=prepared.words[1+visibleIndex()*8+6];
                 unsigned count=prepared.words[start+1],first=start+2+prepared.words[start]*8;
                 for(unsigned r=0;r<botany::roles;++r) {
                     role=(role+1)%botany::roles;
@@ -88,17 +145,17 @@ public:
             }
             auto file=folder/"garden.flora";
             if(k==VK_F7){
-                auto text=garden.encode();
+                auto text=mode?orchard.kit->save(garden,choice):garden.encode();
                 std::filesystem::create_directories(folder);
                 save::publish(file,{reinterpret_cast<const uint8_t*>(text.data()),text.size()});
-                message="Saved Studio / garden.flora";return;
+                message=mode==2?"Saved sculpted recipe (reference is a view)":"Saved Studio / garden.flora";return;
             }
             if(k==VK_F8 || k=='O'){
                 open(k=='O'?AuthoredScene::folder()/"leaves.plan":file);return;
             }
-            if(k=='N'){commit({},0,false);camera=0;angle=0;return;}
+            if(k=='N'){commit({},0,false);camera=0;angle=0;close=0;return;}
             if(k=='H')return;
-            if(k=='J'){commit(garden,index,!bare);return;}
+            if(k=='J'){update(garden,index,!bare,mode==2?1:mode,choice,solo);return;}
             auto g=garden;
             auto &items=g.plants;
             unsigned sel=index;
@@ -108,7 +165,11 @@ public:
                 sel=unsigned(items.size());items.push_back(p);
             }else{
                 if(items.empty())return;
-                if(k==VK_TAB){index=(index+1)%unsigned(items.size());return;}
+                if(k==VK_TAB){
+                    unsigned next=(index+1)%unsigned(items.size());
+                    if(solo)commit(garden,next,bare);else index=next;
+                    return;
+                }
                 auto &p=items[sel];
                 if(k==VK_OEM_PLUS)p.seed=p.seed%65535+1;
                 else if(k==VK_OEM_MINUS)p.seed=p.seed==1?65535:p.seed-1;
@@ -138,7 +199,19 @@ public:
             auto &p=chosen();
             line(14,44,cream,"#%u  %s    Seed %u    %u%%    %u deg    XYZ cm  %d  %d  %d",
                  p.id,botany::names[p.kind],p.seed,p.size,p.yaw,p.x,p.y,p.z);
-            auto start=prepared.words[1+index*8+6];
+            if(auto model=crown()){
+                constexpr const char *names[]{"Leader","Root","Branch","Twig","Spray"};
+                auto r=role%(bare?4:5);
+                for(unsigned j=0;j<model->source.size();++j){
+                    auto &b=model->source[j];
+                    if(unsigned(b.role)==r){
+                        line(14,74,sand,"I Inspect   %s #%u on #%u    socket %.3f    %d limbs    %d sprays",
+                            names[r],j+1,b.parent,b.socket,model->report.limbs,model->report.sprays);
+                        break;
+                    }
+                }
+            }
+            auto start=prepared.words[1+visibleIndex()*8+6];
             unsigned n=prepared.words[start+1],i=start+2+prepared.words[start]*8;
             for(unsigned r=0;r<botany::roles;++r){
                 unsigned type=(role+r)%botany::roles;
@@ -152,6 +225,9 @@ public:
                 if(found)break;
             }
         }
+        constexpr const char *modes[]{"G1d","Sculpted","Production"};
+        line(14,324,mint,"M %s   U %s   T Bark / sprays   P Blade %s   K Reload shelf    %u KiB trees",
+            modes[mode],solo?"Solo":"All",choice?botany::files[choice-1]:"Species",unsigned(orchard.words.size()/256));
         line(14,354,sand,"%s",message.c_str());
         line(14,384,cream,"%s","Add   1 Oak   2 Pine   3 Birch   4 Daisy   5 Poppy   6 Grass   7 Reed   8 Weed   9 Hazel");
         line(14,414,cream,"%s","Tab Select   +/- Seed   Z X Size   R Rotate   Arrows Move   PgUp Dn Height   Insert Copy   Del Remove");

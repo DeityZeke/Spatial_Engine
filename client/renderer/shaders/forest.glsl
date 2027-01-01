@@ -88,7 +88,7 @@ float freshGrain(vec3 p,bool vertical,bool x,float range) {
     float sap=.36+.31*smoothstep(3.,9.,r)+.27*(broad-.5);
     return sap+detail*(.15*(noise2(p.xz*3.7)-.5)-.24*latewood);
 }
-bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusion,inout float hit,inout TreePixel shade) {
+bool treeRay(int lib,int instance,bool previewTree,vec3 start,vec3 ray,vec2 interval,bool occlusion,inout float hit,inout TreePixel shade) {
     vec3 base=treeVector(instance);
     float s=treeReal(instance+3);
     vec2 rot=vec2(treeReal(instance+4),treeReal(instance+5));
@@ -121,7 +121,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
             max(o.y+near*d.y,o.y+far*d.y)<-12.*s-4.)return false;
     // Only the eastern station sheet has live grade edits. Other regions
     // already carry the fitted root height in the instance record.
-    if(!detached && eastern(base.xz))o.y=start.y-regionalBed(base.xz);
+    if(!previewTree && !detached && eastern(base.xz))o.y=start.y-regionalBed(base.xz);
     o=o/s+vec3(80,12,80);
     vec2 h=(vec2(bottomRow,top)-o.y)*inv.y;
     float t=max(near/s,min(h.x,h.y));
@@ -160,6 +160,9 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                     tone=0.;
                 }
                 float range=length(start-eye)+t*s;
+#ifdef SHARED_SURVEY
+                if(previewTree)range=length((start+siteOrigin)-eye)+t*s;
+#endif
                 if(bark && range<70.) {
                     covered=fineHit(tile+1,4,4,local+.5,d,inv,stepSide,span,extra,n,tone);
                     tone=-tone;
@@ -229,7 +232,7 @@ bool treeRay(int lib,int instance,vec3 start,vec3 ray,vec2 interval,bool occlusi
                     }
                     if(detached)n=logBasis(instance)*n;
                     else n.xz=transpose(m)*n.xz;
-                    shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n,detached?instance:0);
+                    shade=TreePixel(kind,tone,float(words[instance+7]&255u)/255.,p.y/224.,n,previewTree?-instance:detached?instance:0);
                     return true;
                 }
             }
@@ -255,6 +258,20 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
     vec2 lo=min(a,b),hi=max(a,b);
     float t=max(0.,max(lo.x,lo.y)),end=min(hit,min(hi.x,hi.y));
     bool found=false;
+#ifdef SHARED_SURVEY
+    // Include private Studio trees in both the visibility and shadow pass.
+    if((reserved>>2)>0u && millCount==0u && (words[words.length()-8]&64u)!=0u) {
+        int root=orchardStart();
+        [[dont_unroll]] for(int i=0;i<int(words[root]);i++){
+            int record=root+166+10*i;
+            int offset=int(words[record+8]);
+            if(treeRay(offset==0?lib:root+offset,record,true,start-siteOrigin,ray,vec2(0.,hit),occlusion,hit,shade)){
+                if(occlusion)return true;
+                found=true;
+            }
+        }
+    }
+#endif
     [[dont_unroll]] for(int j=0;j<84 && t<min(end,hit);j++){
         ivec2 tileId=ivec2(floor((origin+(t+.0005)*ray.xz)/forestPitch()));
         if(any(lessThan(tileId,ivec2(0))) || any(greaterThanEqual(tileId,ivec2(forestSide()))))break;
@@ -305,7 +322,7 @@ bool groveRay(vec3 start,vec3 ray,bool occlusion,inout float hit,out TreePixel s
                 int record;
                 if(k<count)record=base+int(words[first+k]);
                 else record=logs+int(words[heads+offset+1+k-count]);
-                if(treeRay(lib,record,start,ray,vec2(t,next),occlusion,hit,shade)){
+                if(treeRay(lib,record,false,start,ray,vec2(t,next),occlusion,hit,shade)){
                     if(occlusion)return true;
                     found=true;
                 }
@@ -349,7 +366,15 @@ vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind,float key) {
     // Evaluate the pigment where this point used to be on the standing
     // specimen. Otherwise its grain slides over the bark during a fall.
     vec3 pigmentPoint=p;
-    if(tree.moving!=0) {
+#ifdef SHARED_SURVEY
+    if(tree.moving<0) {
+        int placement=-tree.moving;
+        pigmentPoint=p-siteOrigin-treeVector(placement);
+        vec2 r=vec2(treeReal(placement+4),treeReal(placement+5));
+        pigmentPoint.xz=mat2(r,vec2(-r.y,r.x))*pigmentPoint.xz;
+    }
+#endif
+    if(tree.moving>0) {
         int root=int(projection>>2)+256*3072+int(words[tree.moving+4]);
         vec2 rot=vec2(treeReal(root+4),treeReal(root+5));
         pigmentPoint=transpose(logBasis(tree.moving))*(p-treeVector(tree.moving));
@@ -371,6 +396,9 @@ vec3 forestSurface(TreePixel tree,vec3 ray,float t,vec3 behind,float key) {
     if(tree.kind==10u)albedo=mix(vec3(.266,.263,.294),vec3(.65,.44,.259),smoothstep(1290.,1460.,p.x))*(.84+.27*tree.tone);
     float filtered=leaf?smoothstep(19.,96.,t):0.;
     albedo*=1.+.27*(grain-.5)*(1.-filtered);
+#ifdef SHARED_SURVEY
+    if(tree.moving<0 && (words[words.length()-8]&15u)==1u)albedo=leaf?canopy[tree.kind]:bark;
+#endif
     float side=dot(sun,n);
 
     float ao=mix(.55,1.,smoothstep(0.,.65,tree.high));

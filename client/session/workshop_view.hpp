@@ -5,7 +5,7 @@
 #include "size_comparison.hpp"
 #include "authored_scene.hpp"
 #include "material_scene.hpp"
-#include "botanical.hpp"
+#include "sculpted.hpp"
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -183,7 +183,7 @@ public:
             this->offsets.push_back(base+unsigned(result.size()));
             result.insert(result.end(),image.words.begin(),image.words.end());
         }
-        if(studio)result.resize(result.size()+botany::capacity);
+        if(studio)result.resize(result.size()+botany::capacity+botany::treeCapacity);
         // Filled by the initial Vulkan upload, shared by all assets.
         result.resize(result.size()+std::tuple_size_v<appearance::Fields>);
         objectTable=base+unsigned(result.size());

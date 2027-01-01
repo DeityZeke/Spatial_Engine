@@ -79,7 +79,7 @@ struct Part {
 };
 struct Specimen {
     std::vector<Part> source;
-    static Specimen grow(unsigned kind,unsigned seed) {
+    static Specimen grow(unsigned kind,unsigned seed,bool detailed=false) {
         require(kind<kinds && seed && seed<=65535,"Invalid recipe");
         Specimen s;
         auto rnd=[state=seed]()mutable{
@@ -175,12 +175,18 @@ struct Specimen {
                     }
                     auto up=unit(radial(a,.39,1));
                     auto u=radial(a+1.5707963,1,0),v=cross(up,u);
-                    int n=red?7:kind==weed?5:13;
+                    int n=red?7:kind==weed?5:detailed?17:13;
                     double w=kind==weed?.025:red?.068:.055;
                     for(int j=0;j<n;++j){
                         double t=6.2831853*j/n;
                         add(q,petal,1,(u*std::cos(t)+v*std::sin(t)+up*(.08+.26*rnd()))*w,
-                            w*(red?.52:.22),w*.066,0,red?(j%2?0xf24a37:0xd62735):kind==weed?0xb189d7:0xfff4d2);
+                            w*(red?.52:.22),w*(detailed?.14:.066),0,red?(j%2?0xf24a37:0xd62735):kind==weed?0xb189d7:0xfff4d2);
+                        if(detailed)s.source.back().right=unit(cross(up,s.source.back().axis));
+                    }
+                    if(detailed)for(int i=0;i<12;++i){
+                        double t=i*turn;
+                        auto v0=(u*std::cos(t)+v*std::sin(t))*(.012*std::sqrt((i+1)/12.));
+                        add(q,disc,1,up*(.022-.00045*i)+v0,.0035,.0035,.66,red?0x532238:i%2?0xfabb19:0xe8820b);
                     }
                     add(q,disc,1,up*.021,.018,.018,0,red?0x52202c:0xf6ac15);
                 }
@@ -232,7 +238,7 @@ struct Prepared {
         }
         return out;
     }
-    explicit Prepared(const Garden &garden,bool bare=false) {
+    explicit Prepared(const Garden &garden,bool bare=false,bool detailed=false) {
         garden.validate();
         std::map<std::pair<unsigned,unsigned>,unsigned> offsets;
         auto count=unsigned(garden.plants.size());
@@ -241,7 +247,8 @@ struct Prepared {
         for(auto &p:garden.plants){
             auto [it,fresh]=offsets.try_emplace({p.kind,p.seed},1+count*8+unsigned(data.size()));
             if(fresh){
-                auto block=pack(Specimen::grow(p.kind,p.seed),bare);
+                auto block=detailed && (p.kind<=birch || p.kind==hazel)?Words{0,0}:
+                    pack(Specimen::grow(p.kind,p.seed,detailed),bare);
                 require(1+count*8+data.size()+block.size()<=capacity,"Garden exceeds preview budget");
                 nodes+=block[0];components+=block[1];++definitions;
                 data.insert(data.end(),block.begin(),block.end());

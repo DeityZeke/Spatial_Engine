@@ -102,5 +102,5 @@ switch($item) {
         Set-MakerLook 2 2 72 1
         if($item -eq 'shale'){Set-PaintField 21 5 77 0}
     }
-    default {throw "Unknown design $item"}
+    default {. (Join-Path $PSScriptRoot 'OrchardMaker.ps1')}
 }

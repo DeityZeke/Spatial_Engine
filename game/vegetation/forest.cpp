@@ -1,4 +1,6 @@
 #include "forest.hpp"
+#include "orchard.hpp"
+#include <chrono>
 #include "cold_jobs.hpp"
 #include "land_skin.hpp"
 #include "facet.hpp"
@@ -57,7 +59,7 @@ struct Tree {
             }
         }
     }
-    explicit Tree(Species kind,Crown crown=Crown::selected):rng{123464u+101u*kind},
+    explicit Tree(Species kind,Crown crown=Crown::selected,unsigned variation=0):rng{123464u+101u*kind+variation},
             quarters(unsigned(crown)),legacy(crown==Crown::legacy) {
         if(crown==Crown::selected) {
             // The ash loses the upper tiers at half density. Keep more
@@ -334,6 +336,7 @@ struct Field {
 };
 #include "forest_detail.inl"
 }
+#include "orchard.inl"
 Library::Library(bool qualify,Crown crown) {
     words.resize(types);
     spatial::cellPlanes(6,[&](Vec n,double r){

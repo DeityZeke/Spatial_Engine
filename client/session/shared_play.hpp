@@ -7,6 +7,7 @@
 #include "object_studio.hpp"
 #include "room_studio.hpp"
 #include <chrono>
+#include <iostream>
 #include <bit>
 #include <charconv>
 
@@ -115,9 +116,19 @@ public:
         if(creative && room.active && plants.visible()){
             if(plants.dirty){
                 preview::Vulkan::Write write{fieldStart()-botany::capacity,plants.words()};
-                renderer.uploadWords({&write,1});plants.dirty=false;
+                auto t0=std::chrono::steady_clock::now();
+                renderer.uploadWords({&write,1});
+                auto &extra=plants.crowns();
+                if(!extra.empty()){
+                    preview::Vulkan::Write trees{fieldStart()-botany::capacity-botany::treeCapacity,extra};
+                    renderer.uploadWords({&trees,1});
+                }
+                auto dt=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0);
+                std::cout<<"Plant upload bytes "<<(extra.size()+plants.words().size())*4
+                         <<" mapped write ms "<<dt.count()<<std::endl;
+                plants.dirty=false;
             }
-            floraMode=32;
+            floraMode=plants.crowns().empty()?32:96;
         }
         scene.upload(renderer,draft,detail+floraMode+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
         return scene.project(client.frame->workshop,draft);

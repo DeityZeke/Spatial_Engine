@@ -63,6 +63,9 @@ void admission() {
     invalid[1]=invalid[0];
     rejects([&]{M::savePlan(path,invalid);});
     check(M::readPlan(path)==plan);
+    auto orchard=RoomLayout::read(Bay::folder()/"pottery.plan");
+    check(orchard.props.size()==16 && orchard.project().items.size()==16);
+    check(orchard.props[14].def==RoomLayout::find("pinched.mvx"));
     auto room=RoomLayout::read(Bay::folder()/"porch.plan");
     room.write(path);
     check(RoomLayout::read(path).props==room.props && room.props.size()==11);
@@ -105,7 +108,14 @@ void admission() {
             continue;
         }
         for(unsigned j=0;j<14;++j) {
-            M shifted({{41,d,3.35+j*.05,-2.95,turn}});
+            double x=3.35+j*.05;
+            auto box=M::library().definitions[d].local;
+            double width=(box.hi-box.lo)[turn%2?2:0];
+            if(x-width*.5<2.90 || x+width*.5>4.45){
+                rejects([&]{M::validate({{41,d,x,-2.95,turn}});});
+                continue;
+            }
+            M shifted({{41,d,x,-2.95,turn}});
             unchanged(shifted);
             auto at=shifted.approach(0);
             auto hit=M::target(shifted.view(1),at);

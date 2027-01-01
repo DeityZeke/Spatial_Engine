@@ -110,6 +110,7 @@ void crossings() {
 #include "voxel_organic.inl"
 #include "organic.inl"
 #include "joinery.inl"
+#include "vessels.inl"
 void assemblyControls(const Path &folder) {
     bool connected=true;
     for(std::string name:{"mug","stool","flower","arch","rod","taper","knob","sections","leg","leaf","stem","petal","handle"}) {
@@ -207,6 +208,7 @@ int main(int argc,char **argv) try {
     else if(argc==3 && View(argv[1])=="--assemblies")assemblyControls(argv[2]);
     else if(argc==3 && View(argv[1])=="--finish-profile")finishProfile(argv[2]);
     else if(argc==3 && (View(argv[1])=="--organic" || View(argv[1])=="--organic-profile"))organicControls(argv[2],View(argv[1])=="--organic-profile");
+    else if(argc==3 && View(argv[1])=="--vessels")vessels(argv[2]);
     else if(argc==3 && View(argv[1])=="--joinery")joinery(argv[2]);
     else if(argc==3 && View(argv[1])=="--shaping")shapingControls(argv[2]);
     else if(argc==2 && View(argv[1])=="--edits")localChanges(true);

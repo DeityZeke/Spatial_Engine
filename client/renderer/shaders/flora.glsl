@@ -2,12 +2,44 @@
 // first section and a count (up to six). All lengths use specimen metres.
 vec3 gardenVec(uint i){return uintBitsToFloat(uvec3(words[i],words[i+1],words[i+2]));}
 vec2 gardenTurn(vec2 p,vec2 cs){return vec2(dot(p,cs),dot(p,vec2(-cs.y,cs.x)));}
+int orchardStart(){return int(words[words.length()-2]-fieldWords-720000u-4500000u);}
+// Fold a centred, sampled Maker section along its vein. Two sloping halves
+// retain the original notches even on a petal much smaller than a world cell.
+bool gardenSheet(uint role,vec3 at,vec3 ray,inout float t,out vec3 normal){
+    int profile=role==7u?3:role==9u?4:1;
+    int offset=orchardStart()+1+33*profile;
+    float slope=role==7u?.66:.43;
+    bool found=false;
+    for(int i=0;i<2;i++){
+        float signX=i==0?1.:-1.;
+        vec3 plane=vec3(-signX*slope,1.,0.);
+        float speed=dot(plane,ray);
+        if(abs(speed)<1.e-7)continue;
+        float a=-dot(plane,at)/speed;
+        if(a<=0. || a>=t)continue;
+        vec3 p=at+ray*a;
+        if(p.x*signX<0. || p.z<0. || p.z>=1.)continue;
+        float u=p.z*32.;
+        int k=min(31,int(u));
+        float w=mix(uintBitsToFloat(words[offset+k]),uintBitsToFloat(words[offset+k+1]),u-float(k));
+        if(abs(p.x)>w)continue;
+        normal=plane*(-sign(speed));t=a;found=true;
+    }
+    return found;
+}
 bool gardenPart(uint b,vec3 o,vec3 d,inout float t,out vec3 normal,out vec3 local){
     vec3 u=gardenVec(b+8),w=gardenVec(b+4),v=cross(w,u);
     mat3 basis=mat3(u,v,w);
     vec3 size=uintBitsToFloat(uvec3(words[b+11],words[b+12],words[b+7]));
     vec3 at=((o-gardenVec(b))*basis)/size,ray=(d*basis)/size;
     float tip=uintBitsToFloat(words[b+13]);
+    uint role=words[b+3]>>24;
+    if((words[words.length()-8]&64u)!=0u && (role==5u || role==7u || role==9u)){
+        vec3 plane;
+        if(!gardenSheet(role,at,ray,t,plane))return false;
+        normal=normalize(basis*(plane/size));local=((at+t*ray)*size).zxy;
+        return true;
+    }
     // Rods taper linearly. The pointed blade reaches its widest part at
     // 40 percent of its length and closes to a fine tip at the far socket.
     float lo=0.,hi=t;
@@ -87,6 +119,12 @@ vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
         albedo*=modulation(cfg|(mode==0u?3u:mode),0u,uv,fp);
     }
     float direct=max(0.,dot(n,sun));
+    if((flags&64u)!=0u){
+        float light=role>=5u?.22+.78*direct+.27*max(-dot(n,sun),0.):direct;
+        vec3 fill=vec3(.5,.624,.79)*(.87+.31*n.y)*.77+vec3(.116,.095,.067);
+        return displayRange(albedo*(fill+vec3(1.31,1.16,.87)*light))*
+               (words[words.length()-7]==0u?vec3(1.):vec3(.23,.29,.43));
+    }
     float light=.63+.14*n.y+.44*direct-.09*n.x;
     if(role>=5u)light+=.14*abs(dot(n,sun));
     return albedo*light*(words[words.length()-7]==0u?vec3(1.):vec3(.23,.29,.43));
