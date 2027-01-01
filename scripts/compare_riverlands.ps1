@@ -1,0 +1,54 @@
+# Compare matching --riverlands-study output directories. Reads the original
+# pictures directly, without JPEG conversion or automatic registration.
+param(
+    [Parameter(Mandatory=$true)][string]$Before,
+    [Parameter(Mandatory=$true)][string]$After,
+    [switch]$Photos
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$ref = @(Import-Csv -LiteralPath (Join-Path $Before 'frames.csv'))
+$test = @(Import-Csv -LiteralPath (Join-Path $After 'frames.csv'))
+if ($ref.Count -ne 816 -or $ref.Count -ne $test.Count) { throw 'Incomplete Riverlands route' }
+for ($i=0; $i -lt $ref.Count; $i++) {
+    foreach ($field in 'scene','frame','x','y','z','yaw','pitch','mode') {
+        if ($ref[$i].$field -cne $test[$i].$field) { throw "Different $field at row $i" }
+    }
+}
+if ($Photos) {
+    $a = @(Get-ChildItem -LiteralPath $Before -File -Filter '*.ppm')
+    $b = @(Get-ChildItem -LiteralPath $After -File -Filter '*.ppm')
+    if ($a.Count -ne 20 -or $b.Count -ne 20) { throw 'Expected 20 captures per route' }
+    foreach ($image in $a) {
+        $match = Join-Path $After $image.Name
+        if ((Get-FileHash -LiteralPath $image.FullName).Hash -ne (Get-FileHash -LiteralPath $match).Hash) {
+            throw "Image changed at $($image.Name)"
+        }
+    }
+}
+function Measure-RouteQuantile ($values, $fraction) {
+    $sorted = @($values | ForEach-Object { [double]$_ } | Sort-Object)
+    $sorted[[math]::Ceiling($fraction * $sorted.Count) - 1]
+}
+# Keep all cold and transition rows in the raw files. Report frame zero
+# separately and use a common four-frame warmup in each phase.
+foreach ($version in 'before','after') {
+    $rows = if ($version -eq 'before') { $ref } else { $test }
+    foreach ($phase in ($rows | Group-Object scene)) {
+        $first = $phase.Group[0]
+        $samples = @($phase.Group | Where-Object { [int]$_.frame -ge 4 })
+        [pscustomobject]@{
+            scene = $first.scene
+            version = $version
+            first_ms = $first.total_ms
+            samples = $samples.Count
+            gpu_p50 = Measure-RouteQuantile $samples.gpu_ms .50
+            gpu_p95 = Measure-RouteQuantile $samples.gpu_ms .95
+            wall_p50 = Measure-RouteQuantile $samples.total_ms .50
+            wall_p95 = Measure-RouteQuantile $samples.total_ms .95
+            hits = ($samples | Measure-Object hit -Sum).Sum
+            upload_B = ($samples | Measure-Object upload_B -Sum).Sum
+            allocated_B = $first.allocated_B
+        }
+    }
+}

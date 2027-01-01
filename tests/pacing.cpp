@@ -2,6 +2,7 @@
 #include "presentation_mode.hpp"
 #include "terrain_frame.hpp"
 #include <stdexcept>
+#include <utility>
 
 using namespace std::chrono_literals;
 using clearing::FrameBudget;
@@ -35,6 +36,8 @@ void retention() {
     publish();
     publish(markers);
     markers[1].phase=1.f;
+    publish(markers);
+    std::swap(markers[0],markers[1]);
     publish(markers);
     auto one=std::span(markers).first(1);
     publish(one);
