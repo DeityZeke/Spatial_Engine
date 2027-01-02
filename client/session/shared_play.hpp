@@ -129,6 +129,7 @@ public:
                 plants.dirty=false;
             }
             floraMode=plants.crowns().empty()?32:plants.outline?224:96;
+            if(plants.mature())floraMode|=256u;
         }
         scene.upload(renderer,draft,detail+floraMode+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
         return scene.project(client.frame->workshop,draft);

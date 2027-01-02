@@ -1,4 +1,4 @@
-MATERIALS1 50
+MATERIALS1 51
 stool-g1.mvx 3 17 timber 18 timber 11 brass
 mug-g1.mvx 2 19 ceramic 20 ceramic
 flower-g1.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
@@ -49,6 +49,7 @@ cultivator.mvx 4 4 iron 10 brass 11 brass 18 timber
 bottle.mvx 2 19 ceramic 20 ceramic
 shelf.mvx 3 17 timber 18 timber 11 brass
 tack.mvx 3 4 iron 11 brass 18 timber
+dish.mvx 2 19 ceramic 20 ceramic
 FOCUS1 5
 seat.mvx 0.88 0.96 0.56
 terrace.mvx 0.52 0.75 0.63

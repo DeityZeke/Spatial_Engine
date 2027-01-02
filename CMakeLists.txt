@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.11 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.12 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)

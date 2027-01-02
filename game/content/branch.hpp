@@ -8,10 +8,13 @@ struct Fine {
     Prepared packet{Garden{}};
     struct Block {
         Specimen shape;
-        Prepared::Words packed;
+        Prepared::Words packed,surface;
     };
     using Key=std::tuple<unsigned,unsigned,unsigned,unsigned,bool,bool>;
     std::map<Key,std::shared_ptr<const Block>> blocks;
+    CrownStyle style{};
+    std::shared_ptr<const Kit> kit;
+    size_t surfaceBytes{};
     size_t nativeBytes{},sprayBytes{},hierarchyBytes{},reused{};
     static Specimen shoot(unsigned species,unsigned variant,unsigned profile);
     static Specimen reference(unsigned seed);

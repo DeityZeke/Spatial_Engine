@@ -109,6 +109,47 @@ bool gardenPart(uint table,uint b,vec3 o,vec3 d,inout float t,out vec3 normal,ou
     local=((at+lo*ray)*size).zxy;
     return true;
 }
+vec3 facetNormal(uint v);
+// Non-repeating 32^3 local twig. Rebase at box entry to keep the distances
+// short. A clipped, double-sided plane represents the nearest blade sample.
+bool gardenSpray(uint b,vec3 point,vec3 dir,float enter,float leave,
+                 inout float bound,out vec3 normal,out vec3 paint){
+    vec3 low=gardenVec(b+2u),res=32./(gardenVec(b+6u)-low);
+    vec3 q=(point+dir*enter-low)*res,d=dir*res;
+    vec3 inv=1./safeDirection(d);
+    ivec3 k=clamp(ivec3(floor(q)),ivec3(0),ivec3(31));
+    vec3 next=(vec3(k)+step(vec3(0),d)-q)*inv;
+    ivec3 inc=ivec3(sign(inv));
+    float a=0.;
+    [[dont_unroll]] for(int i=0;i<97;++i){
+        float z=min(smallest(next),leave-enter);
+        uint idx=uint(k.x+32*(k.z+32*k.y));
+        uint f=(words[b+18u+(idx>>1)]>>(16u*(idx&1u)))&65535u;
+        if(f!=0u){
+            vec3 n=facetNormal(f);
+            uint cut=(f>>8)&31u;
+            float speed=dot(n,d);
+            float offset=(float(cut)-16.)/17.-dot(n,q-vec3(k)-.5);
+            float hit=clamp(offset/(abs(speed)<1.e-7?1.e-7:speed),a,max(z,a));
+            uvec3 halfCell=uvec3(greaterThanEqual(q+d*hit-vec3(k),vec3(.5)));
+            uint child=halfCell.x+2u*halfCell.y+4u*halfCell.z;
+            uint mask=words[b+16402u+(idx>>2)]>>(8u*(idx&3u));
+            if(z>a && (cut==31u || (abs(offset-speed*hit)<.065 && (mask&(1u<<child))!=0u))){
+                bound=enter+(cut==31u?a:hit);
+                normal=normalize(n*res)*(speed<0.?1.:-1.);
+                paint=rgb(words[b+10u+(f>>13)]);
+                return true;
+            }
+        }
+        if(z>=leave-enter)break;
+        bvec3 move=lessThanEqual(next,vec3(z));
+        k+=mix(ivec3(0),inc,move);
+        if(any(greaterThanEqual(uvec3(k),uvec3(32))))break;
+        next+=mix(vec3(0),abs(inv),move);
+        a=z;
+    }
+    return false;
+}
 vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
     uint flags=words[words.length()-8];
     if((flags&32u)==0u)return behind;
@@ -116,6 +157,7 @@ vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
     float t=depth<0.?1e6:depth;
     vec3 n=vec3(0.),uv=vec3(0.);
     uint colour=0u;
+    float radius=0.;
     uint table=base+1u+8u*words[base];
     vec3 pigment=vec3(-1.);
     [[dont_unroll]] for(uint i=0;i<words[base];++i){
@@ -152,6 +194,16 @@ vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
                     vec3 lo=(gardenVec(shoot+2)-localPoint)*rcp;
                     vec3 hi=(gardenVec(shoot+6)-localPoint)*rcp;
                     if(max(0.,largest(min(lo,hi)))>=min(bound,smallest(max(lo,hi))))continue;
+                    if(words[shoot]==0xffffffffu){
+                        vec3 hitNormal,hitPaint;
+                        if(gardenSpray(shoot,localPoint,localRay,max(0.,largest(min(lo,hi))),
+                                       min(bound,smallest(max(lo,hi))),bound,hitNormal,hitPaint)){
+                            n=axes*hitNormal;
+                            n.xz=gardenTurn(n.xz,cs*vec2(1,-1));
+                            colour=5u<<24; pigment=hitPaint;t=bound*scale;
+                        }
+                        continue;
+                    }
                     head=shoot;
                     count=words[head];
                     start=head+2u+count*8u;
@@ -164,6 +216,7 @@ vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
                 if(gardenPart(table,b,point,dir,bound,normal,local,paint)){
                     n=frame*normal;n.xz=gardenTurn(n.xz,cs*vec2(1,-1));
                     uv=local*(scale*factor);t=bound*scale;colour=words[b+3];pigment=paint;
+                    radius=uintBitsToFloat(words[b+11])*scale*factor;
                 }
                 continue;
             }
@@ -192,6 +245,17 @@ vec3 gardenSurface(vec3 behind,vec3 d,inout float depth){
     else if(mode==2u)albedo*=.92+.16*noise2(floor(uv.xy*128.));
     else if(mode!=1u){
         uint cfg=role<4u?((1u<<16)|(67u<<8)|16u):((41u<<8)|80u);
+        if((flags&256u)!=0u && role<4u){
+            float strength=smoothstep(.003,.038,radius)*(1.-smoothstep(.002,.015,fp));
+            float arc=atan(uv.z,uv.y)*radius;
+            float run=uv.x*14.;
+            float warp=noise2(vec2(run,arc*28.))-.5;
+            float grain=noise2(vec2(run*.68,arc*108.+1.6*warp));
+            float groove=smoothstep(.47,.82,grain);
+            albedo*=1.+strength*(.14-.57*groove+.19*warp);
+            vec3 tangent=cross(n,vec3(.26,.91,.33));
+            n=normalize(n+tangent*((grain-.5)*strength*.54));
+        }
         albedo*=modulation(cfg|(mode==0u?3u:mode),0u,uv,fp);
     }
     float direct=max(0.,dot(n,sun));

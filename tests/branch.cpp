@@ -59,6 +59,102 @@ void inspect(const Fine::Block &b){
     }
     for(unsigned i=0;i<src.size();++i)check(seen[i]==(src[i].taper!=-9));
 }
+void crownChecks(const Garden &g,const std::shared_ptr<Kit> &kit){
+    Arrangement a{Study::tree};
+    a.style.mature=true;
+    auto begin=Clock::now();
+    Orchard o(g,kit,0,false,false,{},true);
+    auto wood=ms(begin);
+    begin=Clock::now();
+    Fine prepared(g,o,a,false,false,{});
+    double cold=ms(begin);
+    auto text=a.save(*kit,g);
+    Arrangement restored;
+    Garden loaded;
+    auto read=restored.read(text,loaded);
+    check(restored.style==a.style && restored.save(*read,loaded)==text);
+    check(prepared.surfaceBytes && prepared.surfaceBytes==prepared.sprayBytes);
+    size_t cache=0;
+    for(auto &[key,b]:prepared.blocks){
+        inspect(*b);
+        if(std::get<0>(key)!=3)continue;
+        auto &s=b->surface;
+        check(s.size()==18+16384+8192 && s.front()==~0u);
+        check(std::equal(s.begin()+2,s.begin()+10,b->packed.begin()+2));
+        unsigned cells=0;
+        for(auto i=18u;i<18+16384;++i)for(unsigned shift:{0u,16u}){
+            auto v=(s[i]>>shift)&65535;
+            if(v){
+                auto cell=(i-18)*2+shift/16;
+                check((v&0x1f00)!=0 && s[10+(v>>13)]);
+                check((s.at(16402+cell/4)>>(8*(cell%4)))&255);
+                ++cells;
+            }
+        }
+        check(cells>100);
+        cache+=(s.size()+b->packed.size())*4;
+        std::cout<<"species "<<std::get<2>(key)<<" variant "<<std::get<1>(key)
+                 <<" blades "<<(b->shape.source.size()-2-a.style.value[CrownStyle::forks])/2
+                 <<" occupied "<<cells<<"\n";
+    }
+    a.style.prepared=false;
+    begin=Clock::now();
+    Fine direct(g,o,a,false,false,prepared);
+    auto swap=ms(begin);
+    check(direct.blocks==prepared.blocks && direct.reused==prepared.blocks.size() && !direct.surfaceBytes);
+    std::cout<<"G1g wood B "<<o.words.size()*4<<" prepared fine B "<<prepared.packet.words.size()*4
+             <<" direct fine B "<<direct.packet.words.size()*4<<" shoot cache B "<<cache
+             <<" source part B "<<prepared.hierarchyBytes<<" field ms "<<wood<<" fine ms "<<cold
+             <<" toggle ms "<<swap<<"\n";
+    auto again=Fine(g,o,restored,false,false,direct);
+    check(again.packet.words==prepared.packet.words);
+    o.kit=read;
+    auto reloaded=Fine(g,o,restored,false,false,prepared);
+    check(reloaded.packet.words==prepared.packet.words && reloaded.reused+9==prepared.blocks.size());
+    for(unsigned j=0;j<CrownStyle::dials;++j){
+        auto bad=restored;
+        bad.style.value[j]=CrownStyle::high[j]+1;
+        try{bad.save(*kit,g);check(false);}catch(const std::invalid_argument &){}
+    }
+    try{restored.read("GARDEN3 2 1 141 2 110 100 40 5 100 0 0 0 0"+text.substr(text.find('\n')),loaded);check(false);}
+    catch(const std::invalid_argument &){}
+    check(loaded.plants==g.plants && restored.style.prepared);
+
+    Garden one{{g.plants.front()}};
+    a.study=Study::branch;
+    Fine ref(one,o,a,false,false,{});
+    // A repainted native file must affect the prepared image of the
+    // attached shoots, even if outline, positions and file IDs all match.
+    auto sources=read->filesData;
+    auto changed=authored::decode(sources[0]);
+    changed.palette.at(22)=0x795cbb;
+    sources[0]=authored::serialize(changed);
+    o.kit=std::make_shared<Kit>(std::move(sources));
+    Fine painted(one,o,a,false,false,ref);
+    for(auto &[key,b]:ref.blocks){
+        auto &next=*painted.blocks.at(key);
+        check(b->packed==next.packed);
+        if(std::get<0>(key)==3)check(b->surface!=next.surface);
+    }
+    o.kit=read;
+    auto less=a;
+    less.style.value[CrownStyle::density]=20;
+    Fine thin(one,o,less,false,false,ref);
+    check(thin.packet.components<ref.packet.components);
+    for(auto &[key,block]:ref.blocks)if(std::get<0>(key)!=3)
+        check(block->shape.source==thin.blocks.at(key)->shape.source);
+    Fine hidden(one,o,a,false,true,ref);
+    check(hidden.packet.components<ref.packet.components && hidden.reused==3);
+    for(unsigned i=0;i<CrownStyle::dials;++i){
+        a.style.value[i]=CrownStyle::low[i];
+        less.style.value[i]=CrownStyle::high[i];
+    }
+    for(auto q:{a,less})for(unsigned profile=1;profile<=5;++profile){
+        q.pick=profile;
+        Fine variant(one,o,q,false,false,{});
+        check(variant.packet.components && variant.packet.words!=ref.packet.words);
+    }
+}
 int main()try{
     auto folder=shared::AuthoredScene::folder();
     auto begin=Clock::now();
@@ -163,5 +259,6 @@ int main()try{
         trial(g,study,n==1);
     }
     trial(garden,Study::tree,true);
+    crownChecks(garden,kit);
     std::cout<<"Fine branch checks passed\n";
 }catch(const std::exception &e){std::cerr<<e.what()<<"\n";return 1;}

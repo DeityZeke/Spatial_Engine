@@ -76,6 +76,11 @@ switch($item){
         Set-PaintField 18 1 58 1
         Set-PaintField 11 4 15 2
     }
+    dish {
+        New-TurnedForm '10/0 11/0 11/8 12/9 13/10 14/11 15/12 16/13 17/14 18/15 18/16 18/16' 18 11 5 19
+        foreach($j in 0,5,8,10){Paint-Course 18 $j 20}
+        Set-MakerLook 1 3 22 1
+    }
     bottle {
         New-TurnedForm '7/0 8/0 8/6 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 8/6 7/5 6/4 5/3 4/2 4/2 4/2 4/2 4/2 4/2 4/2 5/2 5/2 5/2 4/2' 9 32 2 20 24
         foreach($j in 3,14,15,17,29){Paint-Course 9 $j 19}

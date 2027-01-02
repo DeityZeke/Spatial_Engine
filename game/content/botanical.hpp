@@ -204,7 +204,8 @@ struct Prepared {
     static void put(Words &v,Vec p){v.insert(v.end(),{real(p.x),real(p.y),real(p.z)});}
     // Store native pre-order subtree escape and the range of axes in each
     // leaf. One directory entry per placement references the shared tree.
-    static Words pack(const Specimen &tree,bool bare=false,unsigned hidden=0,bool collars=false) {
+    static Words pack(const Specimen &tree,bool bare=false,unsigned hidden=0,bool collars=false,
+                      const std::array<Box,9> *sprays=nullptr) {
         std::vector<Vec> starts;
         std::vector<bool> omitted;
         std::vector<Box> boxes;
@@ -223,6 +224,18 @@ struct Prepared {
             // Negative tags carry a native blade, invisible field axis (-9)
             // or a shared spray (-10 and below). Cover the raised ridge too.
             double r=std::hypot(p.width,p.depth*(p.taper<0?1.5:1.))+.00001;
+            if(sprays && p.taper<=-10){
+                auto box=sprays->at(unsigned(-10-p.taper));
+                Vec centre=(box.hi+box.lo)*.5,half=(box.hi-box.lo)*.5;
+                auto w=unit(p.axis),v=cross(w,p.right);
+                double scale=length(p.axis);
+                auto c=a+(p.right*centre.x+v*centre.y+w*centre.z)*scale;
+                auto radius=[&](int k){return scale*(std::abs(p.right[k])*half.x+
+                    std::abs(v[k])*half.y+std::abs(w[k])*half.z)+.00001;};
+                Vec e{radius(0),radius(1),radius(2)};
+                boxes.push_back({c-e,c+e});
+                continue;
+            }
             boxes.push_back({{std::min(a.x,b.x)-r,std::min(a.y,b.y)-r,std::min(a.z,b.z)-r},
                              {std::max(a.x,b.x)+r,std::max(a.y,b.y)+r,std::max(a.z,b.z)+r}});
         }

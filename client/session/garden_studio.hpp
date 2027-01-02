@@ -12,7 +12,10 @@ class GardenStudio {
     botany::Orchard orchard;
     botany::Fine fine;
     bool hidden{};
-    botany::Arrangement settings()const{return {botany::Study(mode-3),choice,index,solo};}
+    using Style=botany::CrownStyle;
+    Style style{};
+    unsigned dial{};
+    botany::Arrangement settings()const{return {botany::Study(mode-3),choice,index,solo,style};}
     unsigned visibleIndex()const{return solo?0:index;}
     const forest::CrownModel *crown()const{
         if((mode!=1 && mode!=3) || garden.plants.empty() || !botany::woody(chosen().kind))return nullptr;
@@ -47,7 +50,7 @@ class GardenStudio {
             if(next>=3){
                 if(next==3)draft=botany::Orchard(view,kit,0,stems,false,orchard,true);
                 else draft=botany::Orchard({},kit,0,false,false,orchard);
-                detail=botany::Fine(view,draft,{botany::Study(next-3),pick},stems,hidden,fine);
+                detail=botany::Fine(view,draft,{botany::Study(next-3),pick,0,false,style},stems,hidden,fine);
             }else draft=botany::Orchard(view,kit,pick,stems,next==2,orchard);
         }
         if(!next)draft.kit=orchard.kit;
@@ -64,6 +67,7 @@ class GardenStudio {
 public:
     const auto &crowns()const{return orchard.words;}
     bool active{},dirty{},outline{};
+    bool mature()const{return mode>=3 && style.mature;}
     bool visible()const{return !garden.plants.empty() && (!active || camera!=5);}
     const auto &words()const{return mode>=3?fine.packet.words:prepared.words;}
     void open(const std::filesystem::path &file) {
@@ -73,8 +77,9 @@ public:
             Garden g;botany::Arrangement recipe;
             auto kit=recipe.read(text,g);
             bool old=hidden;hidden=false;
+            auto prior=style;style=recipe.style;
             try{update(std::move(g),recipe.selected,false,3+unsigned(recipe.study),recipe.pick,recipe.solo,kit);}
-            catch(...){hidden=old;throw;}
+            catch(...){hidden=old;style=prior;throw;}
         }else if(text.starts_with("GARDEN2 ")){
             Garden g;unsigned pick;
             auto kit=botany::Kit::read(text,g,pick);
@@ -84,6 +89,7 @@ public:
             orchard.kit.reset();
         }
         close=0;
+        if(mode<3)style={};
         outline=false;camera=mode>=4?2:0;angle=0;message="Reopened and prepared";
     }
     void move(double delta){angle+=delta;}
@@ -100,7 +106,7 @@ public:
                 auto turn=[&](Vec v){return Vec{v.x*std::cos(a)-v.z*std::sin(a),v.y,v.x*std::sin(a)+v.z*std::cos(a)};};
                 focus=p.position()+Vec{0,1.5,0}+turn(part?Vec{.064,0,0}:Vec{.61,.42,0})*s;
                 offset=turn(Vec{.04,camera==3?-.68:camera==4?.92:part?.89:.31,-1.})*
-                       (s*(part?.148:camera==0?3.4:camera==1?2.:1.24));
+                       (s*(part?.148:camera==0?3.4:camera==1?2.:mature()?1.47:1.24));
             }else if(close && botany::woody(p.kind)){
                 double scale=p.size*.01*(p.kind==botany::hazel?.185:1.);
                 focus=p.position()+Vec{0,1.32*scale,0};
@@ -144,6 +150,22 @@ public:
             message.clear();
             if(k=='B'){active=false;return;}
             if(k=='E' && mode==5){outline=!outline;return;}
+            if(mode==3 || mode==4){
+                if(k=='E' && mature()){dial=(dial+1)%Style::dials;return;}
+                if(k=='G' || (mature() && (k=='W' || k==VK_OEM_4 || k==VK_OEM_6))){
+                    auto old=style;
+                    if(k=='G')style.mature=!style.mature;
+                    else if(k=='W')style.prepared=!style.prepared;
+                    else{
+                        auto &v=style.value[dial];
+                        int step=int(Style::step[dial]);
+                        v=unsigned(std::clamp(int(v)+(k==VK_OEM_4?-step:step),
+                                            int(Style::low[dial]),int(Style::high[dial])));
+                    }
+                    try{commit(garden,index,bare);}catch(...){style=old;throw;}
+                    return;
+                }
+            }
             if(k=='L' || k=='Y' || k=='F'){
                 unsigned target=k=='L'?4:k=='Y'?5:3;
                 update(garden,index,false,target,choice,target>3 || (mode<4 && solo));
@@ -245,7 +267,8 @@ public:
                 auto &n=orchard.kit->native[part];
                 if(mode==4){
                     auto &shoot=fine.blocks.at({3,0,p.kind<=botany::birch?p.kind:botany::oak,part,bare,false})->shape.source;
-                    auto at=2+2*(role%((shoot.size()-2)/2));
+                    unsigned first=2+(mature()?style.value[Style::forks]:0);
+                    auto at=first+2*(role%((shoot.size()-first)/2));
                     line(14,134,sand,"I Shoot 1    Stalk #%u on #%u at %.3f   %s #%u on #%u",
                          unsigned(at+1),shoot[at].parent,shoot[at].socket,botany::parts[shoot[at+1].role],
                          unsigned(at+2),shoot[at+1].parent);
@@ -282,10 +305,15 @@ public:
                 if(found)break;
             }
         }
+        if(mode==3 || mode==4){
+            if(mature())line(14,164,mint,"G G1g    W %s    E Next    [ ] %s   %u",
+                style.prepared?"Prepared":"Direct",Style::names[dial],style.value[dial]);
+            else line(14,164,mint,"%s","G G1f  /  G1g crown controls");
+        }
         constexpr const char *modes[]{"G1d","Sculpted","Production","G1f","Branch","MVX"};
         line(14,294,sand,"%s","F Attached trees    L Branch    Y Part    P Next blade    Q Hide fork    F2 Appearance");
         line(14,324,mint,"M %s   U %s   T Bark / sprays   P Blade %s   K Reload shelf    %u KiB trees",
-            modes[mode],solo?"Solo":"All",choice?botany::files[choice-1]:"Species",unsigned(orchard.words.size()/256));
+            mode==3 && mature()?"G1g":modes[mode],solo?"Solo":"All",choice?botany::files[choice-1]:"Species",unsigned(orchard.words.size()/256));
         line(14,354,sand,"%s",message.c_str());
         line(14,384,cream,"%s","Add   1 Oak   2 Pine   3 Birch   4 Daisy   5 Poppy   6 Grass   7 Reed   8 Weed   9 Hazel");
         line(14,414,cream,"%s","Tab Select   +/- Seed   Z X Size   R Rotate   Arrows Move   PgUp Dn Height   Insert Copy   Del Remove");

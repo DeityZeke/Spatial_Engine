@@ -23,10 +23,24 @@ struct Kit {
 };
 inline bool woody(unsigned kind){return kind<=birch || kind==hazel;}
 enum class Study:unsigned {tree, branch, component};
+// Revision 2 retains the native study and adds a shared presentation recipe.
+struct CrownStyle {
+    enum Dial {density,forks,spread,size,inclination,gaps,bend,dials};
+    inline static constexpr const char *names[]{"Density %","Side shoots","Spread %","Leaf size %","Inclination deg","Bud gaps %","Bend %"};
+    inline static constexpr unsigned low[]{20,0,75,70,0,0,0},high[]{140,3,135,130,75,40,150};
+    inline static constexpr unsigned step[]{10,1,5,5,5,5,10};
+    std::array<unsigned,dials> value{100,2,110,100,40,5,100};
+    bool mature{},prepared=true;
+    void validate()const{
+        for(unsigned i=0;i<dials;++i)require(value[i]>=low[i] && value[i]<=high[i],"Invalid crown parameter");
+    }
+    bool operator==(const CrownStyle &)const=default;
+};
 struct Arrangement {
     Study study{};
     unsigned pick{},selected{};
     bool solo{};
+    CrownStyle style{};
     std::string save(const Kit &,const Garden &)const;
     std::shared_ptr<Kit> read(std::string text,Garden &);
 };

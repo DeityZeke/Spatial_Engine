@@ -1,18 +1,33 @@
 #include "branch.hpp"
+#include "facet.hpp"
 
 namespace clearing::botany {
 std::string Arrangement::save(const Kit &kit,const Garden &g)const{
     require(unsigned(study)<3 && pick<=5,"Invalid branch recipe");
     require(selected<g.plants.size() || (!selected && g.plants.empty() && !solo),"Bad selection");
-    return "GARDEN3 1 "+std::to_string(unsigned(study))+" "+std::to_string(pick)+" "+
+    style.validate();
+    std::string header=style.mature?"GARDEN3 2 ":"GARDEN3 1 ";
+    if(style.mature){
+        header+=std::to_string(style.prepared)+" ";
+        for(auto v:style.value)header+=std::to_string(v)+" ";
+    }
+    return header+std::to_string(unsigned(study))+" "+std::to_string(pick)+" "+
         std::to_string(selected)+" "+std::to_string(solo)+"\n"+kit.save(g,0);
 }
 std::shared_ptr<Kit> Arrangement::read(std::string text,Garden &g){
     auto end=text.find('\n');
-    require(end<32 && text.size()<=660032 && text.starts_with("GARDEN3 1 ") &&
+    bool revised=text.starts_with("GARDEN3 2 ");
+    require(end>=10 && end<80 && text.size()<=660080 && (revised || text.starts_with("GARDEN3 1 ")) &&
         text.substr(end+1,10)=="GARDEN2 0\n","Invalid branch recipe");
     std::istringstream header(text.substr(10,end-10));
     header.imbue(std::locale::classic());
+    CrownStyle tuning;
+    if(revised){
+        tuning.mature=true;
+        require(bool(header>>tuning.prepared),"Bad presentation mode");
+        for(auto &v:tuning.value)require(bool(header>>v),"Missing crown parameter");
+        tuning.validate();
+    }
     unsigned version,blade,index,single,zero;
     require(header>>version>>blade>>index>>single && version<3 && blade<=5 && single<=1 &&
         header.eof(),"Invalid branch settings");
@@ -20,7 +35,7 @@ std::shared_ptr<Kit> Arrangement::read(std::string text,Garden &g){
     auto result=Kit::read(text.substr(end+1),draft,zero);
     require(index<draft.plants.size() || (!index && draft.plants.empty() && !single),"Invalid selection");
     g=std::move(draft);
-    *this={Study(version),blade,index,bool(single)};
+    *this={Study(version),blade,index,bool(single),tuning};
     return result;
 }
 
@@ -89,7 +104,85 @@ Specimen Fine::reference(unsigned seed){
     return b;
 }
 
-static Specimen attach(const forest::CrownModel &model,unsigned species,unsigned seed){
+// Preserve endpoint sockets while reshaping a tapered axis into compatible
+// shorter lengths. Child fractions select the corresponding new length.
+static Specimen shapeWood(const Specimen &input,unsigned &hidden,double bend){
+    struct Range {unsigned first,count;};
+    std::vector<Range> ranges;
+    Specimen shaped;
+    for(auto p:input.source){
+        if(p.parent){
+            auto r=ranges.at(p.parent-1);
+            double s=p.socket*r.count;
+            auto k=std::min(unsigned(s),r.count-1);
+            p.parent=r.first+k;
+            p.socket=s-k;
+        }
+        unsigned id=unsigned(ranges.size()+1);
+        unsigned n=bend>0 && p.taper>0 && p.role<=twig && length(p.axis)>.09?
+            (p.role==branch?5u:2u):1u;
+        ranges.push_back({unsigned(shaped.source.size()+1),n});
+        if(n==1){shaped.source.push_back(p);continue;}
+        Vec w=unit(p.axis),u=p.right,v=cross(w,u);
+        double phi=id*2.399963;
+        double amount=std::min(length(p.axis)*.085,p.width*1.4)*bend;
+        auto point=[&](double t){
+            double bell=4*t*(1.-t);
+            return p.axis*t+(u*(std::sin(phi)+.63*(2*t-1))+v*(std::cos(phi)-.51*(2*t-1)))*(amount*bell);
+        };
+        auto radius=[&](double t){return p.width*std::lerp(1.,p.taper,t+.045*bend*std::sin(6.28*t+phi)*4*t*(1.-t));};
+        for(unsigned j=0;j<n;++j){
+            double a=double(j)/n,b=double(j+1)/n;
+            Part segment=p;
+            if(j){segment.parent=unsigned(shaped.source.size());segment.socket=1.;}
+            segment.axis=point(b)-point(a);
+            auto axis=unit(segment.axis);
+            segment.right=unit(u-axis*dot(u,axis));
+            segment.width=radius(a);segment.depth=segment.width*(1.-.07*std::min(bend,1.));
+            segment.taper=radius(b)/segment.width;
+            shaped.source.push_back(segment);
+        }
+    }
+    if(hidden)hidden=ranges.at(hidden-1).first;
+    return shaped;
+}
+
+static Specimen spray(unsigned species,unsigned variant,unsigned profile,const CrownStyle &style){
+    using D=CrownStyle;
+    auto &d=style.value;
+    Builder b(741+variant*109+species*57);
+    bool fir=species==pine,white=species==birch;
+    unsigned bark=white?0x907457:0x593923;
+    double bend=d[D::bend]*.01;
+    // Generate the scaffold first. Thinning never moves the surviving blades,
+    // lateral twigs or sockets and cannot perturb the next bud.
+    auto main=b.part(0,0,twig,{0,.043*bend,.52},.018,.69,bark);
+    b.part(main,1,twig,{.064*(int(variant)-1)*bend,.095*bend,.48},.01242,.29,bark);
+    for(unsigned j=0;j<d[D::forks];++j){
+        double a=2.39996*j+variant*.86;
+        Vec axis=unit(Vec{.8*std::cos(a),.67*std::sin(a),.79})*(.69-.067*j);
+        b.part(j<2?1:2,j<2?.41+.4*j:.22,twig,axis,.010,.29,bark);
+    }
+    for(unsigned j=0;j<2+d[D::forks];++j){
+        auto axis=unit(b.source[j].axis),u=b.source[j].right,v=cross(axis,u);
+        unsigned n=(fir?28:white?9:10)+(j<2?0:unsigned(fir?12:4));
+        unsigned candidates=(14*n+9)/10;
+        for(unsigned i=0;i<candidates;++i){
+            double at=.09+.90*(i+.72*b.random())/candidates;
+            double a=2.39996*i+variant+.45*b.random()+j*1.68;
+            Vec ray=unit(u*std::cos(a)+v*std::sin(a)*(fir?1.:.56)+axis*(.29+.57*b.random()));
+            double l=(fir?.335:white?.302:.328)*(.74+.47*b.random())*(j<2?1.:.88);
+            double roll=(2.*b.random()-1.)*d[D::inclination]*.01745329252;
+            if((i*41+variant*17+j*31)%100>=d[D::density]*100/140)continue;
+            auto stalk=b.part(j+1,at,twig,ray*(fir?.014:.052),fir?.0027:.0045,.61,0x65732f);
+            unsigned ink=fir?(i%3?0x396324:0x58832b):white?(i%3?0xb4500f:0xd67b16):(i%3?0x405e19:0x6a8722);
+            b.bladeAt(stalk,profile,unit(ray+axis*.11)*(l*d[D::size]*.01),ink,roll);
+        }
+    }
+    return b;
+}
+
+static Specimen attach(const forest::CrownModel &model,unsigned species,unsigned seed,const CrownStyle &style){
     Builder b(seed);
     auto &src=model.source;
     // The first leader starts below the root fan. Keep that offset in the
@@ -112,22 +205,121 @@ static Specimen attach(const forest::CrownModel &model,unsigned species,unsigned
         auto &limb=src.at(bud.parent-1);
         Vec forward=unit(limb.end-limb.start);
         double phase=b.random()*6.283;
-        int count=fir?6:white?5:6;
+        auto &dial=style.value;
+        bool skipped=style.mature && (bud.parent*15731u+seed*7919u)%101<dial[CrownStyle::gaps];
+        int count=style.mature?(fir?3:2):fir?6:white?5:6;
         for(int j=0;j<count;++j){
             double a=phase+2.39996*j;
             Vec aim=radial(a,.91,1.8*b.random()-(fir?.61:white?1.15:.8))+forward*.49;
             Vec axis=unit({aim.x*r.x,aim.y*r.y,aim.z*r.z});
             double span=std::clamp((r.x+r.y+r.z)*.41,fir?.275:.29,fir?.49:.54);
-            b.cluster(bud.parent+1,1.,axis*(span*(.78+.41*b.random())),
+            double socket=1.;
+            if(style.mature){
+                // One assembly grows from the tip. The others meet the
+                // parent at different fractions, including the inner crown.
+                if(j)socket=.47+.46*b.random();
+                span*=dial[CrownStyle::spread]*.01*(fir?1.12:1.16);
+            }
+            b.cluster(bud.parent+1,socket,axis*(span*(.78+.41*b.random())),
                       species*3+unsigned(3*b.random()),6.283*b.random());
+            if(skipped)b.source.pop_back(); // same draws for every remaining bud
         }
     }
     return b;
 }
 
+// A shoot has a single native blade profile. Sample clipped cells in its
+// source frame once, then scatter the same samples through each stalk frame.
+static Prepared::Words bakeSpray(const Prepared::Words &w,const Kit &kit,unsigned profile){
+    struct Sample {Vec p;unsigned paint;};
+    std::vector<Sample> samples;
+    auto asset=authored::decode(kit.filesData.at(profile));
+    auto &blade=kit.native[profile];
+    auto image=asset.inspection();
+    asset.each([&](mvx::Key k,unsigned cell){
+        for(double x:{-.25,.25})for(double z:{-.25,.25}){
+            auto i=inspection::planes(image.words,cell);
+            auto read=[&]{return std::bit_cast<float>(image.words.at(i++));};
+            bool inside=true;
+            for(auto n=image.words.at(i++);n;--n){
+                double a=read();(void)read();
+                double c=read(),limit=read();
+                if(a*x+c*z>limit)inside=false;
+            }
+            if(inside)samples.push_back({{(k[0]+.5+x)/blade.length,double(k[1]),(k[2]+.5+z)*2/blade.width-1},
+                               asset.palette.at(cell&4095)});
+        }
+    });
+    auto get=[&](unsigned i){return double(std::bit_cast<float>(w.at(i)));};
+    auto at=[&](unsigned i)->Vec{return {get(i),get(i+1),get(i+2)};};
+    Vec lo=at(2),span=at(6)-lo;
+    // One byte per facet records which of its eight children contain
+    // samples. This preserves more of the silhouettes of narrow needles.
+    Prepared::Words out(18+16384+8192);
+    out[0]=0xffffffffu;
+    std::copy_n(w.begin()+2,8,out.begin()+2);
+    std::vector<float> best(32768,1.f);
+    unsigned colours=0;
+    auto pigment=[&](unsigned rgb){
+        unsigned closest=0,score=~0u;
+        for(unsigned j=0;j<colours;++j){
+            auto c=out[10+j];
+            if(c==rgb)return j;
+            unsigned d=0;
+            for(int shift:{0,8,16}){
+                int delta=int(rgb>>shift&255)-int(c>>shift&255);
+                d+=delta*delta;
+            }
+            if(d<score){closest=j;score=d;}
+        }
+        if(colours==8)return closest;
+        out[10+colours]=rgb;
+        return colours++;
+    };
+    auto stamp=[&](Vec p,Vec n,unsigned ink,bool wood){
+        auto q=(p-lo)*32.;
+        q={q.x/span.x,q.y/span.y,q.z/span.z};
+        if(q.x<0 || q.y<0 || q.z<0 || q.x>=32 || q.y>=32 || q.z>=32)return;
+        unsigned x=unsigned(q.x),y=unsigned(q.y),z=unsigned(q.z);
+        unsigned i=x+32*(z+32*y);
+        Vec delta=q-Vec{x+.5,y+.5,z+.5};
+        unsigned child=(delta.x>=0)+2*(delta.y>=0)+4*(delta.z>=0);
+        out[18+16384+(i>>2)]|=1u<<(8*(i&3)+child);
+        double dist=dot(delta,delta);
+        if(dist>=best[i])return;
+        auto f=facet(n,wood?1.:dot(delta,n),ink/7.);
+        if(!f)return;
+        best[i]=float(dist);
+        auto &word=out[18+(i>>1)];
+        unsigned shift=16*(i&1);
+        word=(word&~(65535u<<shift))|(f<<shift);
+    };
+    for(unsigned b=2+w[0]*8;b<w.size();b+=16){
+        Vec p=at(b),axis=at(b+4),u=at(b+8),v=cross(axis,u);
+        auto tint=w[b+3]&0xffffffu;
+        Vec n=unit({v.x*span.x,v.y*span.y,v.z*span.z});
+        if(get(b+13)>0){
+            auto ink=pigment(tint);
+            int steps=int(std::ceil(get(b+7)*96/std::min({span.x,span.y,span.z})));
+            for(int i=0;i<=steps;++i)stamp(p+axis*(get(b+7)*i/steps),n,ink,get(b+11)>.008);
+            continue;
+        }
+        unsigned base=profile==3?0xf0dfbc:0x77a540;
+        for(auto &[a,colour]:samples){
+            unsigned ink=0;
+            for(int shift:{0,8,16})
+                ink|=std::min(255u,(tint>>shift&255)*(colour>>shift&255)/(base>>shift&255))<<shift;
+            stamp(p+axis*(get(b+7)*a.x)+v*(get(b+12)*a.y)+u*(get(b+11)*a.z),n,pigment(ink),false);
+        }
+    }
+    return out;
+}
+
 Fine::Fine(const Garden &g,const Orchard &orchard,Arrangement settings,bool bare,bool hide,const Fine &previous){
     g.validate();
     require(orchard.kit && settings.pick<=5,"Missing native parts");
+    style=settings.style;style.validate();
+    kit=orchard.kit;
     auto &out=packet.words;
     unsigned count=unsigned(g.plants.size());
     if(settings.study==Study::tree)for(auto &p:g.plants)if(p.kind==hazel)count+=2;
@@ -143,21 +335,37 @@ Fine::Fine(const Garden &g,const Orchard &orchard,Arrangement settings,bool bare
         auto &d=orchard.kit->native[i].display;
         out[table+i]=append(d);nativeBytes+=d.size()*4;
     }
+    std::array<Box,9> bounds{};
     std::map<Key,unsigned> offsets;
     auto prepare=[&](Key key,auto generate,unsigned hidden=0){
         if(auto b=offsets.find(key);b!=offsets.end())return b->second;
         std::shared_ptr<const Block> block;
-        if(auto old=previous.blocks.find(key);old!=previous.blocks.end()){
+        // The view toggle swaps packets from the same cached source. A
+        // shelf reload invalidates raster data even with the same file IDs.
+        auto current=style,prior=previous.style;
+        current.prepared=prior.prepared;
+        bool bank=std::get<0>(key)==3;
+        if(auto old=previous.blocks.find(key);old!=previous.blocks.end() &&
+           current==prior && (!bank || kit==previous.kit)){
             block=old->second;++reused;
         }else{
             auto s=generate();
-            auto packed=Prepared::pack(s,bare,hidden,true);
-            block=std::make_shared<Block>(Block{std::move(s),std::move(packed)});
+            if(style.mature && !bank && (settings.study==Study::branch ||
+                (settings.study==Study::tree && woody(std::get<2>(key)))))
+                s=shapeWood(s,hidden,style.value[CrownStyle::bend]*.01);
+            auto packed=Prepared::pack(s,bare,hidden,true,style.mature && !bank?&bounds:nullptr);
+            Prepared::Words image;
+            if(style.mature && bank && !bare)image=bakeSpray(packed,*kit,std::get<3>(key));
+            block=std::make_shared<Block>(Block{std::move(s),std::move(packed),std::move(image)});
         }
         blocks[key]=block;
         hierarchyBytes+=block->shape.source.size()*sizeof(Part);
         auto &w=block->packed;
         packet.nodes+=w[0];packet.components+=w[1];++packet.definitions;
+        if(style.prepared && !block->surface.empty()){
+            surfaceBytes+=4*block->surface.size();
+            return offsets[key]=append(block->surface);
+        }
         return offsets[key]=append(w);
     };
     unsigned entry=0,record=166;
@@ -168,8 +376,13 @@ Fine::Fine(const Garden &g,const Orchard &orchard,Arrangement settings,bool bare
         if(settings.study==Study::branch || (settings.study==Study::tree && woody(p.kind))){
             for(unsigned v=0;v<3;++v){
                 if(out[table+5+species*3+v])continue;
-                auto start=prepare({3,v,species,profile,bare,false},[&]{return shoot(species,v,profile);});
+                auto start=prepare({3,v,species,profile,bare,false},[&]{return style.mature?spray(species,v,profile,style):shoot(species,v,profile);});
                 out[table+5+species*3+v]=start;
+                auto corner=[&](unsigned k)->Vec{
+                    auto f=[&](unsigned i){return std::bit_cast<float>(out.at(start+i));};
+                    return {f(k),f(k+1),f(k+2)};
+                };
+                bounds[species*3+v]={corner(2),corner(6)};
                 sprayBytes+=(out.size()-start)*4;
             }
         }
@@ -181,10 +394,16 @@ Fine::Fine(const Garden &g,const Orchard &orchard,Arrangement settings,bool bare
             }
             if(settings.study==Study::branch){
                 auto b=reference(p.seed);
-                for(auto &part:b.source)if(part.taper<=-10.)part.taper-=species*3;
+                for(auto &part:b.source)if(part.taper<=-10.){
+                    part.taper-=species*3;
+                    if(style.mature){
+                        part.axis=part.axis*(style.value[CrownStyle::spread]*.01);
+                        part.width=length(part.axis)*.64;
+                    }
+                }
                 return b;
             }
-            if(woody(p.kind))return attach(*orchard.trees.at(orchard.keys.at(i)),species,p.seed);
+            if(woody(p.kind))return attach(*orchard.trees.at(orchard.keys.at(i)),species,p.seed,style);
             auto result=Specimen::grow(p.kind,p.seed,true);
             for(auto &part:result.source){
                 if(part.role==petal || part.role==blade || part.role==leaf){
