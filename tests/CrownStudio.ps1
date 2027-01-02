@@ -36,6 +36,15 @@ if($Profile){
         Send-CrownKey 84
         if($label -eq 'preparedTip'){Send-CrownKey 87}else{Send-CrownKey 71}
     }
+    # Repeat in reverse order to distinguish a view change from process
+    # growth over the lifetime of the test.
+    Send-CrownKey 71
+    foreach($label in 'referenceTip-2','directTip-2','preparedTip-2'){
+        Send-CrownKey 84 2
+        Measure-ObjectFrames $label -Orbit
+        Send-CrownKey 84
+        if($label -eq 'referenceTip-2'){Send-CrownKey 71}else{Send-CrownKey 87}
+    }
     Send-CrownKey 86
     return
 }

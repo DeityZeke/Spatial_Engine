@@ -1,5 +1,25 @@
 # Workshop library and garden
 
+## Crown controls
+
+Save your current drafts before opening a sample. In **Studio.cmd → Page Down → V → S**, press **G** while editing plants to switch between G1f and G1g. Press **C** once for the stand, **U** to isolate the selected plant and **C** again to frame it. **Tab** advances through the oak, pine, birch and smaller plants. Use **R** for a 15° turn. **T** twice takes you to the outer foliage.
+
+In G1g tree or branch view, **W** switches between prepared twig surfaces and direct native cells on the same scaffold. Choose direct for detailed inspection of veins, needles and painted edges. Use **L** for the reference branch and **J** to expose the wood. **Y** always opens the individual part and **E** there compares the sampled sheet. **F** returns to trees. The regional landscape keeps its original trees.
+
+Use **E** in the G1g tree or branch view to cycle these settings and **[ ]** to adjust them. Settings apply across the draft. **F7** saves them with the planting, selected view and five part files. **F8** reconstructs them. Save in G1g to keep your adjustments. G1f writes the earlier recipe.
+
+| Setting | Default | Range | Effect |
+| --- | ---: | ---: | --- |
+| Density | 100% | 20–140% | Thin or fill deterministic blade and stalk sites while retaining the supporting twigs |
+| Side shoots | 2 | 0–3 | Lateral leaf-bearing twigs on each shoot |
+| Spread | 110% | 75–135% | Overall assembly scale, including its leaves |
+| Leaf size | 100% | 70–130% | Length and width relative to the assembly |
+| Inclination | 40° | 0–75° | Maximum random roll around the blade axis |
+| Bud gaps | 5% | 0–40% | Omit groups at selected tree buds. The reference branch keeps all nine attachments |
+| Bend | 100% | 0–150% | Curve fine wood and change the lean of the main shoot |
+
+See [the matched captures](../benchmarks/results/g1g/README.md) and [representation limits](Modular_Shared_Botanical_Geometry.md#g1g-prepared-shoots).
+
 ## Attached grove
 
 **Studio.cmd → Page Down → V → S** opens the [16 props](../game/content/objects/canopy.plan) and [ten specimens](../game/content/objects/attached.plan) on the same Riverlands pad. Save both drafts before opening an example. Use **B** to switch between furniture and plants. **F7** and **F8** save and reopen the active draft. The original **P** and **G** samples remain available from furniture mode.
@@ -20,9 +40,10 @@ P changes the shared woody blade selection across the draft. The small flower an
 | --- | --- | --- | --- |
 | I | [Two-tier shelf](../game/content/objects/shelf.mvx) | 687.5 × 671.9 × 250 mm | Two timber grains, brass pins |
 | [ | [Slipware bottle](../game/content/objects/bottle.mvx) | 140.6 × 250 × 140.6 mm | Two ceramic paints |
+| / | [Serving dish](../game/content/objects/dish.mvx) | 281.3 × 85.9 × 281.3 mm | Ivory ceramic with blue foot and rim bands |
 | ] | [Tack hammer](../game/content/objects/tack.mvx) | 179.7 × 320.3 × 62.5 mm | Iron, brass, timber |
 
-The catalogue now contains 50 definitions. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
+The catalogue now contains 51 definitions. Use / in furniture mode for the dish. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
 
 ## G1e sample
 

@@ -1,0 +1,7 @@
+Test project <build>/debug
+    Start 27: branch
+1/1 Test #27: branch ...........................   Passed    8.58 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   8.59 sec

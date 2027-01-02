@@ -1,0 +1,18 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Vulkan modes fifo mailbox immediate, requested fifo, using fifo, 3 images, 64 timestamp bits
+Authored scene 62281188 GPU bytes
+Application cap 60, presentation fifo
+Plant upload bytes 6654804 mapped write ms 0.5885
+Plant upload bytes 7001012 mapped write ms 2.4182
+Plant upload bytes 6226132 mapped write ms 0.5599
+Plant upload bytes 6654804 mapped write ms 0.5962
+Plant upload bytes 11683900 mapped write ms 1.0511
+Plant upload bytes 38004 mapped write ms 0.0027
+Plant upload bytes 748 mapped write ms 0.0003
+Plant upload bytes 748 mapped write ms 0.0002
+Plant upload bytes 3453984 mapped write ms 0.3042
+Plant upload bytes 3303840 mapped write ms 1.1662
+Plant upload bytes 3575744 mapped write ms 1.2393
+Plant upload bytes 3303840 mapped write ms 0.3071
+Plant upload bytes 3453984 mapped write ms 0.316
+Plant upload bytes 3303840 mapped write ms 0.292

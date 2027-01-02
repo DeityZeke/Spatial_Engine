@@ -1,5 +1,7 @@
 # Capability progress
 
+1 January 2027 · **0.1.12:0** · [G1g](../benchmarks/results/g1g/README.md) adds seven Studio crown controls, a direct and prepared comparison, compatible bent segments and the serving dish. Awaiting visual review in Campaign 01.
+
 1 January 2027 · **0.1.11:0** · [G1f](../benchmarks/results/g1f/README.md) demonstrates continuous fine wood, native foliage, three new ordinary models and versioned Studio arrangements. Campaign 01 remains open for review.
 
 1 January 2027 · **0.1.10:0** · [G1e](../benchmarks/results/g1e/README.md) adds five blade parts, four registered models, versioned plant packages, sculpted crowns and matched reference views. Ordinary path counts stay unchanged.

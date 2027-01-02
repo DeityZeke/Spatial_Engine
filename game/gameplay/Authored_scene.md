@@ -2,7 +2,7 @@
 
 ## Room Studio
 
-**S** opens the [attached grove](../../docs/Asset_Library.md#attached-grove) with a [shelf, bottle and hammer](../content/objects/canopy.plan). Use I, left bracket and right bracket in furniture mode to place them. The 16-piece room limit and ordinary live capacity are unchanged. The catalogue now has 50 entries. A [private acceptance check](../../benchmarks/results/g1f/library.txt) adds a 51st and rejects a missing binding.
+**S** opens the [attached grove](../../docs/Asset_Library.md#attached-grove) with a [shelf, bottle and hammer](../content/objects/canopy.plan). Use I, left bracket and right bracket in furniture mode to place them. The 16-piece room limit and ordinary live capacity are unchanged. The catalogue now has 51 entries including the [dish](../content/objects/dish.mvx) on /. A [private acceptance check](../../tests/WorkshopLibrary.ps1) adds a 52nd and rejects a missing binding.
 
 **P** opens the [G1e orchard](../../docs/Asset_Library.md#orchard-additions) in furniture mode. The [pottery layout](../content/objects/pottery.plan) has 16 independent placements. **Z/X** select precise and hand-shaped jars, **M** sets a bench and **U** a cultivator. Plant mode uses those keys for size, comparison and isolation. **B** switches modes. Save each draft before loading a sample.
 

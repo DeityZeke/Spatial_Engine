@@ -1,5 +1,14 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · G1g
+
+**0.1.12:0** · `c3/consolidation` from `ce7e64c` · implementation `463056c` · [evidence and limits](../benchmarks/results/g1g/README.md) · [controls](../docs/Asset_Library.md#crown-controls). Local only. Preserve production vegetation and earlier controls. Await owner review before Campaign 02. C3 remains at 44/232 bounded ordinary paths and zero full historical qualifications.
+
+- Feedback on G1f favoured the sculpted trunks and continuous twigs but called out timber-like secondary wood, sparse crowns and slow foliage queries. Keep the five original Maker blades. Shape smaller limbs with compatible bent segments and progressively lighter grooves. Check the remaining shoulders and joints with the owner.
+- **Studio.cmd → Page Down → V → S → G**. C stand, U isolate, C frame, Tab select, T twice close, W prepared/direct, E next setting, [ ] adjust. L branch, Q fork, J bare, Y native, F trees. M earlier comparisons. F7/F8 save and reopen the active draft. G1g writes GARDEN3 revision 2. Save before switching to earlier recipes or examples. B furniture, / dish on a clear support. Catalogue 51 entries.
+- [Matched screen coverage](../benchmarks/results/g1g/coverage.csv) prepared vs production was 99% oak, 90% pine and 107% birch. Grouping broadens needles and loses fine paint and overlapping surfaces. Inspect with W. No new forest shadows, live ownership, growth, harvesting or contacts. Both packed forms coexist on CPU. Prepared sample 7,001,012 B versus 6,226,132 direct. Median GPU stand 15.53–16.31 ms prepared vs 22.28–23.03 direct and 9.41–9.62 production. Close oak 18.01 vs 41.30 ms on the first run. See report for repeats and memory variation. Keep the preview experimental.
+- Passed Release 259, engine-only 119, focused Debug 21, expanded branch checks, desktop Studio and recall, catalogue rejection, three hosting modes, watermill, workshop and full snapshot. Verified 123 files in build-unified, production forest hash unchanged. Build and raw captures are outside the checkout in %LOCALAPPDATA%/SpatialEngine/build-g1g. Preserve the inactive build-f and existing recovery data.
+
 ## 2027-01-01 · G1f
 
 **0.1.11:0** · `c3/consolidation` from `c73de8b` · implementation `9651385` · [illustrated report, profiles and checks](../benchmarks/results/g1f/README.md). Local only. Keep Campaign 01 open for owner review. C3 stays at 44/232 bounded ordinary paths and zero full historical qualifications.

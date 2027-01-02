@@ -1,5 +1,19 @@
 # Acceptance tests
 
+## G1g replay
+
+Use an independent Release build with the optional Maker and installed objects. Run the desktop scripts serially. The last two runs each print a distinct evidence directory. Supply the first run's studio subdirectory for coverage.
+
+```powershell
+ctest --test-dir $build -R '^(branch|botanical|orchard|material_scene)$' --output-on-failure
+.\tests\MakerDesktop.ps1 -Build $build -Design dish
+.\tests\RiverMills.ps1 -Build $build -Mode Studio -Objects -Crown
+.\tests\CrownCoverage.ps1 -Directory "$review/studio"
+.\tests\RiverMills.ps1 -Build $build -Mode Studio -Objects -Crown -Profile
+```
+
+[CrownStudio](CrownStudio.ps1) starts from S, inspects the fork, records three rotations and tests all seven dials, F7/F8 and a supported serving dish. The profile pass repeats matched stand orbits and samples three separate close views. [Results and limitations](../benchmarks/results/g1g/README.md) include the colour threshold and filtering. Retain the G1f recall check below.
+
 ## G1f replay
 
 Run a Release build with the optional voxel_object target. Use ctest with the branch, limb_sections, botanical, orchard, vessels and material_scene tests. [Results](../benchmarks/results/g1f/README.md) include the full run. For the following desktop exercises, use a fresh test build directory and run one at a time. Example paths assume PowerShell at the repository root.

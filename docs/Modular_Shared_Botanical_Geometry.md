@@ -1,5 +1,17 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+## G1g prepared shoots
+
+[Controls](Asset_Library.md#crown-controls) · [Review](../benchmarks/results/g1g/README.md) · [Source and preparation](../game/content/branch.cpp) · [Intersection](../client/renderer/shaders/flora.glsl)
+
+GARDEN3 revision 2 adds a 0/1 prepared flag and seven bounded integer settings, in the order listed under crown controls, ahead of the four revision 1 settings. The GARDEN2 payload retains the native sources. The loader validates the complete draft before replacement. Camera, current dial, bare view and fork suppression remain transient. GARDEN3 revision 1 keeps the previous generator. Earlier garden and production controls remain available.
+
+The original field owns roots, trunks and carved limbs. For longer analytical boughs and twigs, sample a displaced centreline in five or two lengths. A bell-shaped displacement holds endpoints fixed. Transport the transverse axis by projection, vary the taper rate, keep matching end radii within a run and remap each fractional child socket. The overlap of inclined caps is visual. Small junctions still have visible facets. Two broadleaf or three pine assemblies grow from retained buds and inner fractions of their supporting axes. A separate stable thinning sequence selects stalks after generating the scaffolds. Changing the bud gap setting consumes the same random draws at omitted buds.
+
+Each species and blade choice has three shared variants. The [outer bounds](../game/content/botanical.hpp) transform each shoot root box into the parent frame. A packed shoot retains its original source and direct hierarchy. The second query takes a shared, nonperiodic 32³ local image. Sample four quarter offsets through the mid-plane of each occupied Maker cell, including the raised layer, against its actual shape planes. Transform these and samples of the stem axes into the shoot. Each occupied cell stores one nearest plane with the production 16-bit facet encoding, a three-bit index into eight tinted colours, and an extra byte indicating sampled octants. The shader walks that local box and accepts a two-sided clipped plane or solid core. The mask approximates the extent of a plane. It cannot separate crossing blades or reproduce all thickness, cuts, finishes or fine paint. Direct and Y retain the native queries.
+
+W exchanges the uploaded representation while retaining both derived forms on the CPU. Placement edits reuse definitions. Changes of recipe rebuild affected packets conservatively, and reloading the shelf invalidates the shoots. Bare view uses direct stems. The existing upload limits and failure behaviour apply. No per-frame bake, regional change, new simulation ownership or collision contract. Compare [bounded checks](../tests/branch.cpp) separately from visual quality.
+
 ## G1f continuous preview
 
 [Graphical controls](Asset_Library.md#attached-grove) · [Visual evidence](../benchmarks/results/g1f/README.md) · [Shared packets](../game/content/branch.cpp) · [Woody selection](../game/vegetation/orchard.inl)

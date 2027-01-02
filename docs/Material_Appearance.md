@@ -1,5 +1,9 @@
 # Shared material appearance
 
+## G1g branch surface
+
+[Prepared and direct views](Modular_Shared_Botanical_Geometry.md#g1g-prepared-shoots) keep the existing sculpted trunk. On the analytical secondary wood, the shared wood field gains warped longitudinal grooves in section coordinates. Pigment and shading normal vary with section radius and projected footprint. They fade toward fine twigs and distance. The pattern restarts at a section joint. Uniform and original detail comparisons bypass the extra groove pass. The prepared foliage uses a small baked palette. Use direct or the single native part for paint and finish checks.
+
 ## G1f attached parts
 
 [Native botanical occurrences](Modular_Shared_Botanical_Geometry.md#g1f-continuous-preview) keep the Maker palette, appearance and per-paint orientation in the original component coordinates. Species and shoot tints modulate the palette in assemblies. Y shows the original colours. F2 cycles overrides including uniform colour. Selective finish uses the native marked-face normal before the occurrence transform. The supplied parts use flat facets. The comparison sheet has one colour and loses the local ridge and painted detail. Fine geometry uses ambient fill and sun with two-sided transmission on blades. Only the carved field participates in forest shadows. [Images](../benchmarks/results/g1f/README.md)

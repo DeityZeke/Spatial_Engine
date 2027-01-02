@@ -1,5 +1,11 @@
 # C3 implementation and qualification
 
+## G1g
+
+1 January 2027 · **0.1.12:0** · [Illustrated comparison](../benchmarks/results/g1g/README.md) · [Studio controls](Asset_Library.md#crown-controls)
+
+Local implementation 463056c adds bent secondary wood, prepared and direct queries over the same attached shoots, revision 2 controls and a serving dish. The stand measured 15.53–16.31 ms median GPU compute prepared against 22.28–23.03 ms direct and 9.41–9.62 ms production. Keep regional vegetation unchanged. Release 259/259, engine-only 119/119, focused Debug 21/21. Owner review remains open in Campaign 01. The 51-definition catalogue uses the existing binding and append-only admission rules. No C3 promotions.
+
 ## G1f
 
 1 January 2027 · **0.1.11:0** · [Illustrated report](../benchmarks/results/g1f/README.md) · [Authoring](Asset_Library.md#attached-grove)

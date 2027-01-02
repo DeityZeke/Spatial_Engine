@@ -1,0 +1,38 @@
+kit load ms 2.3948
+lobed MVX bytes 2217 native bytes 59164 cells 356 raised 58
+serrate MVX bytes 1887 native bytes 59164 cells 244 raised 42
+quill MVX bytes 1527 native bytes 59164 cells 148 raised 46
+cupped MVX bytes 1719 native bytes 59164 cells 150 raised 6
+rush MVX bytes 1670 native bytes 75552 cells 258 raised 54
+study 1 placements 1 trees 0 definitions 4 wood B 0 fine B 321612 total 321612 native B 312208 shoot B 7608 placement B 32 source part B 11424 wood ms 0 fine ms 0.6686
+warm copy+compose ms 0.2215 reused 4
+study 1 placements 10 trees 0 definitions 4 wood B 0 fine B 321900 total 321900 native B 312208 shoot B 7608 placement B 320 source part B 11424 wood ms 0.0001 fine ms 0.2894
+warm copy+compose ms 0.2248 reused 4
+study 1 placements 2 trees 0 definitions 5 wood B 0 fine B 323348 total 323348 native B 312208 shoot B 7608 placement B 64 source part B 13632 wood ms 0 fine ms 0.2927
+warm copy+compose ms 0.2348 reused 5
+study 0 placements 1 trees 1 definitions 4 wood B 2743508 fine B 710476 total 3453984 native B 312208 shoot B 7608 placement B 72 source part B 501408 wood ms 139.252 fine ms 2.699
+  species 0 continuous 758 buds 720 field B 2742804 bark B 2189748 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.1597 13.0591 5.4489 120.191
+warm copy+compose ms 1.132 reused 4
+study 0 placements 10 trees 1 definitions 4 wood B 2743868 fine B 710764 total 3454632 native B 312208 shoot B 7608 placement B 720 source part B 501408 wood ms 123.972 fine ms 2.7976
+  species 0 continuous 758 buds 720 field B 2742804 bark B 2189748 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.138 11.9409 4.5139 106.98
+warm copy+compose ms 1.0396 reused 4
+study 0 placements 2 trees 2 definitions 5 wood B 5587756 fine B 1101076 total 6688832 native B 312208 shoot B 7608 placement B 144 source part B 993600 wood ms 251.051 fine ms 5.038
+  species 0 continuous 758 buds 720 field B 2742804 bark B 2189748 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.152 12.1758 4.6007 106.782
+  species 0 continuous 758 buds 720 field B 2844208 bark B 2262480 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.1451 12.2442 4.4765 109.221
+warm copy+compose ms 2.4008 reused 5
+study 0 placements 10 trees 3 definitions 18 wood B 4809592 fine B 1845212 total 6654804 native B 312208 shoot B 36648 placement B 624 source part B 1905024 wood ms 299.877 fine ms 9.3244
+  species 0 continuous 758 buds 720 field B 2742804 bark B 2189748 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.1381 11.7539 4.8704 114.303
+  species 4 continuous 720 buds 576 field B 1451976 bark B 1101672 scratch B 51609600 sockets B 118536 source/field/pack/carve ms 0.1272 9.8053 4.246 94.2112
+  species 5 continuous 770 buds 720 field B 613908 bark B 398772 scratch B 51609600 sockets B 134200 source/field/pack/carve ms 0.152 7.565 4.3172 47.2322
+warm copy+compose ms 2.6489 reused 18
+species 0 variant 0 blades 49 occupied 1618
+species 1 variant 0 blades 137 occupied 2254
+species 2 variant 0 blades 46 occupied 1643
+species 0 variant 1 blades 47 occupied 1880
+species 1 variant 1 blades 136 occupied 2192
+species 2 variant 1 blades 45 occupied 1656
+species 0 variant 2 blades 49 occupied 1900
+species 1 variant 2 blades 139 occupied 2492
+species 2 variant 2 blades 47 occupied 1567
+G1g wood B 4809592 prepared fine B 2191420 direct fine B 1416540 shoot cache B 995888 source part B 1402368 field ms 298.656 fine ms 25.4283 toggle ms 0.691
+Fine branch checks passed
