@@ -1,5 +1,7 @@
 # G1a · Compatible boundary profiles
 
+[G1f section experiment](../../benchmarks/results/g1f/README.md) compares the real quantized field against independent disks over four orientations and four offsets. Narrow branches lose their centreline in this representation. Local taper and native component frames are useful for close inspection. The results leave the regional representation decision open.
+
 [Campaign 01](../Spatial_Engine_Game_First_Roadmap.md) · [Owner assignments](../todo/Outstanding_Work.md) · [Authoring guide](../Make_Voxel_Object.md) · [Measured profile cases](../../benchmarks/results/g1a/profiles/README.md)
 
 **IN-19.** Can repeated geometric sections form a more coherent perimeter than independent local fits at the same pitch? Compare the original cube stamp, the [C3i fitter](../../tools/voxel_profiles.hpp) and assemblies of compatible runs. The owner observed stepping even where the C3i sampled mean radial error had fallen. Hold nominal dimensions, pitch, materials, view and illumination constant where possible. Measure directional reversals, endpoint agreement, worst radial error, cavity, true occupied volume and the cost of working with the model. A single average error cannot certify the silhouette.

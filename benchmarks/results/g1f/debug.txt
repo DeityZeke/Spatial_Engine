@@ -1,0 +1,47 @@
+Test project ./build-f/debug
+      Start  16: shared_session
+      Start  17: shared_history
+      Start  19: river_mill
+      Start  20: voxel_mesh
+ 1/21 Test  #20: voxel_mesh .......................   Passed    1.31 sec
+      Start  21: voxel_preview
+ 2/21 Test  #21: voxel_preview ....................   Passed    2.08 sec
+      Start  22: modular_assemblies
+ 3/21 Test  #22: modular_assemblies ...............   Passed    0.70 sec
+      Start  23: organic
+ 4/21 Test  #19: river_mill .......................   Passed    4.93 sec
+      Start  24: joinery
+ 5/21 Test  #24: joinery ..........................   Passed    1.36 sec
+      Start  25: botanical
+ 6/21 Test  #23: organic ..........................   Passed    2.60 sec
+      Start  26: vessels
+ 7/21 Test  #26: vessels ..........................   Passed    1.02 sec
+      Start  27: branch
+ 8/21 Test  #27: branch ...........................   Passed    7.42 sec
+      Start  28: limb_sections
+ 9/21 Test  #25: botanical ........................   Passed    9.78 sec
+      Start  29: orchard
+10/21 Test  #28: limb_sections ....................   Passed    2.04 sec
+      Start  30: shaping
+11/21 Test  #30: shaping ..........................   Passed   11.47 sec
+      Start  31: modular_profiles
+12/21 Test  #31: modular_profiles .................   Passed    2.68 sec
+      Start  32: voxel_components
+13/21 Test  #32: voxel_components .................   Passed    0.68 sec
+      Start  33: authored_scene
+14/21 Test  #33: authored_scene ...................   Passed    0.61 sec
+      Start  34: material_scene
+15/21 Test  #34: material_scene ...................   Passed    2.31 sec
+      Start  42: mill_session
+16/21 Test  #29: orchard ..........................   Passed   18.98 sec
+      Start  43: material_session
+17/21 Test  #17: shared_history ...................   Passed   35.31 sec
+      Start 127: waterwheel
+18/21 Test #127: waterwheel .......................   Passed    0.33 sec
+19/21 Test  #16: shared_session ...................   Passed   36.88 sec
+20/21 Test  #43: material_session .................   Passed   46.30 sec
+21/21 Test  #42: mill_session .....................   Passed   53.00 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =  88.25 sec

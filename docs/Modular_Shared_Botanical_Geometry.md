@@ -1,5 +1,19 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+## G1f continuous preview
+
+[Graphical controls](Asset_Library.md#attached-grove) · [Visual evidence](../benchmarks/results/g1f/README.md) · [Shared packets](../game/content/branch.cpp) · [Woody selection](../game/vegetation/orchard.inl)
+
+GARDEN3 revision 1 records study (0 specimen, 1 branch, 2 part), global part choice (0 recipe, 1 through 5 in shelf order), zero-based selection and isolation, followed by a complete GARDEN2 package with choice zero. The nested GARDEN1 records carry identities, seeds, placement, size and yaw. The five embedded MVX1 byte strings bind geometry and appearance. Invalid selections, versions, malformed sources and excess allocations fail before replacing the draft. Foliage, fork and outline visibility, camera, undo history and draw packets are transient. Preserve revision 1 reconstruction when changing the recipes. Earlier files keep their earlier renderers.
+
+[Generator](../game/vegetation/forest.cpp) records parent indices and pine fractions while growing the reference paths. Root sockets still follow the earlier collar rule. A leader, root or substantial fork gets a field axis. A fork needs its parent in the field and a terminal radius of at least 1.92 field units. All other limbs are removed before packing and carving. Child starts are limited by the parent's socket radius. The large oak's upper taper is a Studio adjustment. Foliage ellipsoids guide shoot directions and spread. They supply no occupied geometry to this mode.
+
+[Preparation](../game/content/botanical.hpp) walks sockets in source order and indexes the resulting bounds. Positive taper means an analytical section. Zero keeps the earlier pointed profile. Negative values −1 through −5 select a solid, −9 keeps the coordinate axis of a field limb and −10 through −18 select a shared shoot. A shoot has its own local +Z frame, two connected lengths, lateral stalks and native occurrences. The renderer saves one continuation when entering a shoot. Local IDs are scoped by planting, specimen and occurrence. They have no independent persistence or simulation clocks.
+
+Maker X follows the occurrence, Z spans the blade and Y sets thickness. Socket (0, 0.5, width/2) lies at the base of the first layer. Anisotropic scale is deliberate. [Native rendering](../client/renderer/shaders/flora.glsl) transforms the ray, reuses the ordinary MVX plane clips, palette, paint overrides and finish fields, and maps normals by the inverse transpose. The centred, contiguous base-layer shelf contract still applies to permit the sheet comparison. A native occurrence preserves both layers within this contract. The direct view, sampled sheet, G1d analytical leaf and G1e spatially repeated fitted sprays remain distinct.
+
+The field shares the forest shadow path. Fine parts are depth composited with sun, ambient and transmission terms. Their overlap at inclined joints, absence from the shadow pass and subpixel loss preclude a claim of exact optical or physical union. Keep the regional pack and game mechanics unchanged.
+
 ## G1e sculpted preview
 
 [Studio controls](Asset_Library.md#botanical-shelf) · [Measurements](../benchmarks/results/g1e/README.md) · [Source and packet](../game/content/sculpted.cpp) · [Tree preparation](../game/vegetation/orchard.inl)

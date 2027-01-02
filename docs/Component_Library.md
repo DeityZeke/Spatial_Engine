@@ -1,5 +1,7 @@
 # Build an object from saved parts
 
+[G1f branch and component browser](Asset_Library.md#attached-grove) uses complete Maker display images. Several seeds share three prepared shoots per species and five native images per draft. A repeated placement also shares its specimen hierarchy. Use I to inspect one stalk and its blade in a shoot, Q to check a whole fork and P to substitute the woody blade. These nested visual instances are separate from ordinary baked stamps and physical workshop claims.
+
 [G1e shelf](Asset_Library.md#botanical-shelf) · Open the five MVX files in Maker to inspect the authored cells. In Studio, use K to load their sections, P to compare tree profiles and T for close inspection. Changes to the shelf leave saved GARDEN2 packages intact. Twig assemblies and their preparation are shared per species and outline. Whole specimens share per species, seed and bare setting. Arbitrary plant inclinations and scaled sections are display transforms. Ordinary baked stamps retain their native restrictions.
 
 The [library register](Asset_Library.md) gives dimensions, physical bindings and placement keys for the new models. Selecting a library part reports its unrotated millimetre envelope. Use **Preview** to see the applied rotation and repetition. Stamps keep destination paint mapping. [Studio plants](Asset_Library.md#plant-recipes) retain inclined component frames and parent sockets as a separate procedural authoring path.

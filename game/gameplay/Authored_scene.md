@@ -2,6 +2,8 @@
 
 ## Room Studio
 
+**S** opens the [attached grove](../../docs/Asset_Library.md#attached-grove) with a [shelf, bottle and hammer](../content/objects/canopy.plan). Use I, left bracket and right bracket in furniture mode to place them. The 16-piece room limit and ordinary live capacity are unchanged. The catalogue now has 50 entries. A [private acceptance check](../../benchmarks/results/g1f/library.txt) adds a 51st and rejects a missing binding.
+
 **P** opens the [G1e orchard](../../docs/Asset_Library.md#orchard-additions) in furniture mode. The [pottery layout](../content/objects/pottery.plan) has 16 independent placements. **Z/X** select precise and hand-shaped jars, **M** sets a bench and **U** a cultivator. Plant mode uses those keys for size, comparison and isolation. **B** switches modes. Save each draft before loading a sample.
 
 **G** opens the [G1d workshop garden](../../docs/Asset_Library.md). **B** switches between plant and object editing. In the room use **Q/W/E/Y** for chair, crate, mallet and caddy. The two drafts have independent save files.
@@ -31,7 +33,7 @@ Use **G** in the editor to [compare the two generations](../../docs/Application_
 
 The [shared API](material_scene.hpp) provides `MaterialScene::defaults`, `validate`, `readPlan` and `savePlan`. Each WORKSHOP1 row gives an ID from 1 to 999999, a registered filename, X, Z and zero through three positive Y quarter turns. The [validator](material_scene.cpp) accepts one to six pieces on the protected workshop pad. Coordinates are metres relative to (−210, 75.25, −275). Bounds must fit X 2.90–4.45 and Z −4.70 to −0.85 with a top at most 2.75 m above the pad. Each piece has its own approach lane along X and needs at least 20 mm clearance in Z. The editor moves in 50 mm increments. Turn the stove 90° or 270° to fit the bay.
 
-To add a full MVX1 definition, save it alongside [materials.txt](../content/objects/materials.txt) using a plain filename. Append a definition before the optional FOCUS1 section and increase the MATERIALS1 count. Keep older rows in order. FOCUS1 gives a count and optional per-file XYZ fractions within the placed bounds for camera targeting. It has no material effect. Each row gives the filename, the number of bindings and pairs of palette index and physical material key. Every used nonzero slot needs an explicit binding. The loader accepts up to 48 registered files, a 16 KiB manifest and 4096 chunks total. Restart both peers with the same reviewed content. Archive the previous content set first since changing any registered definition changes the compatibility check.
+To add a full MVX1 definition, save it alongside [materials.txt](../content/objects/materials.txt) using a plain filename. Append a definition before the optional FOCUS1 section and increase the MATERIALS1 count. Keep older rows in order. FOCUS1 gives a count and optional per-file XYZ fractions within the placed bounds for camera targeting. It has no material effect. Each row gives the filename, the number of bindings and pairs of palette index and physical material key. Every used nonzero slot needs an explicit binding. The loader accepts up to 64 registered files, a 16 KiB manifest and 4096 chunks total. Restart both peers with the same reviewed content. Archive the previous content set first since changing any registered definition changes the compatibility check.
 
 | Physical key | Density in kg/m³ | Scope |
 |---|---:|---|

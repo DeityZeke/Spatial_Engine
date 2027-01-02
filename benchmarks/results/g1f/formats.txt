@@ -1,0 +1,50 @@
+
+
+format         : obj
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : fbx
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82547
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : cbe9214e259b1d32793ff2009eebb3ff20640204e57bba3ff8a361b0b89954b4
+
+format         : blend
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : glb
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : gltf
+cells          : 38444
+chunks         : 72
+mvxBytes       : 82565
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : fb8c377f2c28f33e668b329591a69819b3c8882036f2801ff583dd3f0567a01e
+
+format         : ply
+cells          : 38444
+chunks         : 72
+mvxBytes       : 45953
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : 5447f996011e434980e918a22adaa7956eff74fb6583c372160906ce3d696955
+
+format         : stl
+cells          : 38444
+chunks         : 72
+mvxBytes       : 45953
+occupiedSHA256 : f3652a1191898c5232a1d0ec8e1bbca713a1c3377a02a1937a25df83d7e93ecf
+sha256         : 5447f996011e434980e918a22adaa7956eff74fb6583c372160906ce3d696955

@@ -1,5 +1,7 @@
 # Spatial Information and Representation
 
+[G1f](Modular_Shared_Botanical_Geometry.md#g1f-continuous-preview) combines a carved field, socket-relative analytical tapers and instanced native clipped cells. The seed and embedded source determine placement. Field axes persist for parenting even when geometry is rendered in another frame. Joint overlaps and scaled display instances provide no material accounting or bond guarantee.
+
 [G1e](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) retains woody endpoints and attachment fractions, separate twig assemblies and complete Maker sources. The sparse bark and crown field, local blade sections and rendering placement each have their own scale. A visual overlap or an index into a shared spray cannot establish a physical connection or identify an item of stock.
 
 [G1d plants](Modular_Shared_Botanical_Geometry.md#g1d-implemented-subset) retain parent sockets and metric local sections. Uniform placement scale and yaw are independent of cell pitch. The prepared hierarchy supplies bounds for visual rays. The [seven new native objects](Asset_Library.md) continue to use ordinary MVX occupancy and game bindings.

@@ -1,5 +1,7 @@
 # Spatial Engine — Game-First Master Development Roadmap
 
+> **Campaign 01 working note · G1f 0.1.11:0.** [Review](../benchmarks/results/g1f/README.md) the bare branch, attached foliage and ordinary shelf in the [existing sample](Asset_Library.md#attached-grove). Preserve production vegetation. Await owner approval before Campaign 02.
+
 > **Campaign 01 working note · G1e 0.1.10:0.** [Review](../benchmarks/results/g1e/README.md) the sculpted and analytical controls against the original trees in the [workshop](Asset_Library.md). The production forest stays in place. Full interior furnishing and plant mechanics remain outside this review. Preserve the entry control. The owner decides when to move on. The original proposal follows.
 
 **A Simple Little World**  

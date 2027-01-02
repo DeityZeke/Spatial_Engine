@@ -1,5 +1,11 @@
 # C3 implementation and qualification
 
+## G1f
+
+1 January 2027 · **0.1.11:0** · [Illustrated report](../benchmarks/results/g1f/README.md) · [Authoring](Asset_Library.md#attached-grove)
+
+Local checkpoint 9651385 adds an attached Studio comparison. Release 259/259, engine-only 119/119 and focused Debug 21/21. The preview reduces packed bytes and increases GPU time. The production forest is unchanged. The material catalogue grows to 50 within a 64-definition limit. Campaign 01 still needs owner review. No historical C3 promotion.
+
 ## G1e
 
 1 January 2027 · **0.1.10:0** · [Illustrated review and profiles](../benchmarks/results/g1e/README.md) · [Library](Asset_Library.md) · [Sculpted preview](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview)

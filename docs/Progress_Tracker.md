@@ -1,5 +1,7 @@
 # Capability progress
 
+1 January 2027 · **0.1.11:0** · [G1f](../benchmarks/results/g1f/README.md) demonstrates continuous fine wood, native foliage, three new ordinary models and versioned Studio arrangements. Campaign 01 remains open for review.
+
 1 January 2027 · **0.1.10:0** · [G1e](../benchmarks/results/g1e/README.md) adds five blade parts, four registered models, versioned plant packages, sculpted crowns and matched reference views. Ordinary path counts stay unchanged.
 
 1 January 2027 · **0.1.9:0** · [G1d](../benchmarks/results/g1d/README.md) adds seven MVX definitions, paint-level mapping and nine procedural plant recipes. [Asset progress](Asset_Library.md) remains separate from the historical inventory.

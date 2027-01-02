@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-01 · G1f
+
+**0.1.11:0** · `c3/consolidation` from `c73de8b` · implementation `9651385` · [illustrated report, profiles and checks](../benchmarks/results/g1f/README.md). Local only. Keep Campaign 01 open for owner review. C3 stays at 44/232 bounded ordinary paths and zero full historical qualifications.
+
+- Owner liked G1e trunks, ordinary objects and candle. Fine branches looked fragmented, upper oak abrupt and foliage unconvincing. Keep production vegetation. The [field probe](../benchmarks/results/g1f/limb_sections.txt) reproduced excess and missing wood before shading. G1f also limits lateral girth on thin leaders.
+- **Studio.cmd → Page Down → V → S** replaces unsaved drafts with the attached [Riverlands workshop](../docs/Asset_Library.md#attached-grove). C once for stand, U to isolate, Tab selects. L branch, J bare, Q hide fork, I inspect, Y native part, E sampled sheet, P blade, +/− seed, F trees, M earlier comparisons. B furniture. Save each active draft with F7 and reopen with F8. K intentionally refreshes the entire kit.
+- [GARDEN3 revision 1](../docs/Modular_Shared_Botanical_Geometry.md#g1f-continuous-preview) embeds the five MVX sources. Retain old reconstruction. Generated parent sockets, field trunks, local tapered sections and shared shoots use distinct representations. Lateral overlap is visual. Fine parts lack forest shadows and physical ownership. No harvesting, cutting, wind, growth, collision or material claims on new previews. Shelf, slipware bottle and tack hammer bring the catalogue to 50. The two sample layouts each use 16 independent props.
+- Full sample packet 6,654,804 bytes vs 11,683,900 G1e. Cold compose about 309 ms. Stand GPU compute 17.38–17.47 ms vs 10.35–10.50 G1e, 34.52 ms close to the oak. Keep detailed attachment experimental. Check pine coverage, branch joints and native relief with the owner. Wait for approval before Campaign 02.
+- Passed 259 Release, 119 engine-only, 21 focused Debug, Maker and Studio [replay](../tests/README.md#g1f-replay), seven imports, three hosting modes, workshop, watermill, snapshot and supplement. Production pack hash unchanged. Active build-unified refreshed and checked (122 files). The D drive Recycle Bin is near capacity. Preserve earlier recovery data. Ninja cleaned all three target sets. Automatic approval review blocked recursive removal of build-f by policy. It remains inactive with 1.24 GB of generated captures and build data.
+
 ## 2027-01-01 · G1e
 
 **0.1.10:0** · `c3/consolidation` from `7bea449` · implementation `bff51e6` · [review, screenshots and evidence](../benchmarks/results/g1e/README.md). Two local checkpoints. No push, merge, campaign exit or permanent promotion. C3 stays at 44/232 bounded ordinary routes with zero full historical qualifications.

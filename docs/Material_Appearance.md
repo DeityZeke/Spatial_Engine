@@ -1,5 +1,9 @@
 # Shared material appearance
 
+## G1f attached parts
+
+[Native botanical occurrences](Modular_Shared_Botanical_Geometry.md#g1f-continuous-preview) keep the Maker palette, appearance and per-paint orientation in the original component coordinates. Species and shoot tints modulate the palette in assemblies. Y shows the original colours. F2 cycles overrides including uniform colour. Selective finish uses the native marked-face normal before the occurrence transform. The supplied parts use flat facets. The comparison sheet has one colour and loses the local ridge and painted detail. Fine geometry uses ambient fill and sun with two-sided transmission on blades. Only the carved field participates in forest shadows. [Images](../benchmarks/results/g1f/README.md)
+
 ## G1e botanical appearance
 
 [Prepared crowns](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) reuse the production bark carving, birch markings, foliage tints, ambient fill, transmission, haze and shadow traversal. Colour noise follows the placement frame in metres. F2 Uniform removes bark and blade colour variation while preserving relief and light. F2's other shared sampling styles apply to the small plants and ordinary objects. Petals and blades inherit plant colours with local variation and a simplified two-sided sun response. They have no separate shadow pass. The shelf supplies geometry, independently of paint. [Visual controls](../benchmarks/results/g1e/README.md)

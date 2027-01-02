@@ -1,0 +1,16 @@
+Window 51773912 1304 933
+Creating bottle
+MVX1  3056 occupied cells, 8 chunks at 128 cells/m
+Window 69405482 1304 933
+Window 32246444 1304 933
+Creating shelf
+MVX1  62080 occupied cells, 64 chunks at 128 cells/m
+Window 59181754 1304 933
+Window 45483124 1304 933
+Creating tack
+MVX1  1648 occupied cells, 12 chunks at 128 cells/m
+Window 52167128 1304 933
+Window 69798698 1304 933
+Creating lobed
+MVX1  356 occupied cells, 2 chunks at 256 cells/m
+Window 32639660 1304 933

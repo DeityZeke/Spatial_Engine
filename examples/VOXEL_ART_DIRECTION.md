@@ -1,5 +1,7 @@
 # A Simple Little World — Voxel Art Direction & Asset Authoring Standard
 
+[G1f reference branch](../benchmarks/results/g1f/README.md) · Inspect the bare fork against both sky and terrain. Retain continuous taper, real stalk attachments, raised midribs and negative space between leaves. Compare the complete part against its sheet with E. Judge broad crowns from the stand and inspect close tips separately. Keep deliberate facets visible and use the original carved bark and regional trees as controls.
+
 [G1e comparison](../benchmarks/results/g1e/README.md) · Preserve the mature branching pattern, root flare, carved crevices, fine sprays, gaps and backlit colour of the existing forest. Check a twig at hand distance and its crown against the sky. Inspect pottery at quarter turns. A deliberately asymmetric rim and a regular faceted turn should be reproducible choices.
 
 [G1d workshop garden](../docs/Asset_Library.md) · Compare the oak's spreading forks, pine's tapering tiers and birch's light trunk with the current forest. Inspect both the bare framework and the full crown. Keep grounded plant bases, inclined heads, distinct silhouettes and deliberate negative space. Test material axes on posts, rails and hardware. Treat a repeated plant patch as a placement arrangement until a physical connection is established.

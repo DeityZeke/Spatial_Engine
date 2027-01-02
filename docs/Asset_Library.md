@@ -1,5 +1,31 @@
 # Workshop library and garden
 
+## Attached grove
+
+**Studio.cmd → Page Down → V → S** opens the [16 props](../game/content/objects/canopy.plan) and [ten specimens](../game/content/objects/attached.plan) on the same Riverlands pad. Save both drafts before opening an example. Use **B** to switch between furniture and plants. **F7** and **F8** save and reopen the active draft. The original **P** and **G** samples remain available from furniture mode.
+
+| In plants | Operation |
+| --- | --- |
+| C, A / D, H | Cycle porch, stand, selected, detail, bed and forest cameras. Orbit and hide the HUD. |
+| Tab, U, T | Select, isolate and inspect bark or an outer bud. |
+| L, I, Q, J | Generate a branch from the selection, inspect stalk and parent IDs, hide or restore the secondary fork, toggle foliage. Q and J are inspection filters. |
+| Y, P, E | Inspect a solid, cycle species default and the five shelf parts, compare with a folded width sample. F2 changes the appearance override. |
+| F, M | Generate attached trees or enter the earlier sculpted → production → G1d comparison. F returns to the attached system. |
+| 1–9, + / −, Z / X, R | Add a planting, change seed, scale or rotate it. Insert copies a planting under a new ID. |
+| K | Rebind the entire kit to the five current shelf files. Use F8 to recover a saved kit. |
+
+P changes the shared woody blade selection across the draft. The small flower and grass recipes retain their species-specific assignments. L and Y start isolated. In branch view C once moves below and twice above. Use F to return to the planting. Loading a saved branch preserves the selected row and isolation. Cold tree edits can pause Studio briefly.
+
+| Furniture key | New model at 128 cells/m | Occupied cell envelope XYZ | Material |
+| --- | --- | --- | --- |
+| I | [Two-tier shelf](../game/content/objects/shelf.mvx) | 687.5 × 671.9 × 250 mm | Two timber grains, brass pins |
+| [ | [Slipware bottle](../game/content/objects/bottle.mvx) | 140.6 × 250 × 140.6 mm | Two ceramic paints |
+| ] | [Tack hammer](../game/content/objects/tack.mvx) | 179.7 × 320.3 × 62.5 mm | Iron, brass, timber |
+
+The catalogue now contains 50 definitions. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
+
+## G1e sample
+
 **G1e · Studio.cmd → Page Down → V → P** opens the updated [16-piece layout](../game/content/objects/pottery.plan) and [ten plantings](../game/content/objects/orchard.plan). **G** still opens G1d from furniture mode. Both commands replace the unsaved drafts. **B** switches between furniture and plants. [Illustrated comparisons](../benchmarks/results/g1e/README.md)
 
 ## Orchard additions
@@ -11,7 +37,7 @@
 | M | [Bench](../game/content/objects/bench.mvx) | 1031.3 × 445.3 × 343.8 | Three clipped boards, timber legs and rails with brass fasteners and differing grain axes |
 | U | [Hand cultivator](../game/content/objects/cultivator.mvx) | 140.6 × 390.6 × 70.3 | Three bent iron tines, modular timber grip and brass ferrules |
 
-All four are 128 cells/m MVX1 models with [desktop authoring](../tests/OrchardMaker.ps1), save/reopen, [geometry checks](../benchmarks/results/g1e/vessels.txt) and game inspection. The physical catalogue has 47 definitions. The room is a private composition. The cultivator has no digging action.
+All four are 128 cells/m MVX1 models with [desktop authoring](../tests/OrchardMaker.ps1), save/reopen, [geometry checks](../benchmarks/results/g1e/vessels.txt) and game inspection. G1e reached 47 physical definitions. The room is a private composition. The cultivator has no digging action.
 
 ### Botanical shelf
 
@@ -23,7 +49,7 @@ All four are 128 cells/m MVX1 models with [desktop authoring](../tests/OrchardMa
 | [Cupped](../game/content/objects/parts/cupped.mvx) | 78.1 × 7.8 × 39.1 | Daisy, poppy and weed petals |
 | [Rush](../game/content/objects/parts/rush.mvx) | 140.6 × 7.8 × 23.4 | Grass and reed blades |
 
-These files supply mid-plane sections. The [botanical preparation](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) supplies fold, physical size, local orientation and colour. They add no stock. In plant mode use **C** once for the stand, twice for the selection. **Tab** selects a plant. **U** isolates it, **M** cycles sculpted → production → G1d and **T** visits bark and terminal foliage on a sculpted tree. **P** cycles the shared tree outline override. **K** loads the five current shelf files. **J** hides foliage and **I** inspects structural roles. **+/−** changes seed. **F7** saves all placements including hidden ones. **F8** restores the package. Production compares the fixed reference crown at the same transform. Switch back to sculpted to see seed changes.
+These files supply full native geometry in G1f and mid-plane sections in G1e. The [botanical preparation](Modular_Shared_Botanical_Geometry.md#g1e-sculpted-preview) supplies fold, physical size, local orientation and colour. They add no stock. In plant mode use **C** once for the stand, twice for the selection. **Tab** selects a plant. **U** isolates it, **M** cycles sculpted → production → G1d and **T** visits bark and terminal foliage on a sculpted tree. **P** cycles the shared tree outline override. **K** loads the five current shelf files. **J** hides foliage and **I** inspects structural roles. **+/−** changes seed. **F7** saves all placements including hidden ones. **F8** restores the package. Production compares the fixed reference crown at the same transform. Switch back to sculpted to see seed changes.
 
 [Studio.cmd](../Studio.cmd) → **PgDn → V → G** opens the Riverlands workshop sample. **H** hides labels. **C** advances from the bench to the stand, selected specimen, detail, bed and original forest reference. **A/D** orbit. Press **B** to edit the furniture and **V** to leave the room. [Illustrated G1d review](../benchmarks/results/g1d/README.md) · [Maker](Make_Voxel_Object.md) · [Room controls](../game/gameplay/Authored_scene.md#room-studio)
 

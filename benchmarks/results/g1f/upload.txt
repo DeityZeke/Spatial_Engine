@@ -1,0 +1,24 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Plant upload bytes 11683900 mapped write ms 1.0411
+Plant upload bytes 38004 mapped write ms 0.0033
+Plant upload bytes 1839788 mapped write ms 0.1742
+Plant upload bytes 6654804 mapped write ms 0.5984
+Plant upload bytes 3453984 mapped write ms 0.3065
+Plant upload bytes 3454056 mapped write ms 0.3037
+Plant upload bytes 6688832 mapped write ms 0.5858
+Plant upload bytes 3453984 mapped write ms 0.304
+Plant upload bytes 322276 mapped write ms 0.0276
+Plant upload bytes 318628 mapped write ms 0.0275
+Plant upload bytes 313068 mapped write ms 0.0269
+Plant upload bytes 322276 mapped write ms 0.0276
+Plant upload bytes 322276 mapped write ms 0.0283
+Plant upload bytes 322308 mapped write ms 0.0286
+Plant upload bytes 322340 mapped write ms 0.0282
+Plant upload bytes 322372 mapped write ms 0.0278
+Plant upload bytes 322404 mapped write ms 0.0284
+Plant upload bytes 322436 mapped write ms 0.0286
+Plant upload bytes 322468 mapped write ms 0.0287
+Plant upload bytes 322500 mapped write ms 0.0276
+Plant upload bytes 322532 mapped write ms 0.0286
+Plant upload bytes 322564 mapped write ms 0.0284
+Plant upload bytes 324268 mapped write ms 0.0286

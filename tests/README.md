@@ -1,5 +1,18 @@
 # Acceptance tests
 
+## G1f replay
+
+Run a Release build with the optional voxel_object target. Use ctest with the branch, limb_sections, botanical, orchard, vessels and material_scene tests. [Results](../benchmarks/results/g1f/README.md) include the full run. For the following desktop exercises, use a fresh test build directory and run one at a time. Example paths assume PowerShell at the repository root.
+
+```powershell
+.\tests\MakerDesktop.ps1 -Build build-f -Design 'bottle,shelf,tack,lobed' -CheckExamples
+.\tests\RiverMills.ps1 -Build build-f -Objects -Mode Studio -Branch
+.\tests\RiverMills.ps1 -Build build-f -Objects -Mode Studio -Branch -Recall
+.\tests\RiverMills.ps1 -Build build-f -Objects -Mode Studio -Branch -Profile
+```
+
+[BranchStudio](BranchStudio.ps1) builds from P, saves the revised layout, switches to attached trees, reopens a changed branch and captures all four modes. Recall opens S and checks both installed plans. Profile repeats the same timed orbit and restores the stand camera after clearing. Filter compute samples to positive GPU timestamps with scene_reused equal to zero.
+
 ## G1e replay
 
 Use a Release test build with the Maker and interactive Windows desktop. Keep graphical exercises serial. Use the same build directory throughout. Run [MakerDesktop.ps1](MakerDesktop.ps1) with `-Design 'lobed,serrate,quill,cupped,rush,porcelain,pinched,bench,cultivator' -CheckExamples` and a fresh destination. The [input driver](OrchardMaker.ps1) edits the actual models. Run [RiverMills.ps1](RiverMills.ps1) with `-Mode Studio -Objects -Orchard -Profile` to reconstruct both installed plans. Add `-Recall` for the shorter packaged comparison and repeat the framing from the porch and stand. [Studio actions](OrchardStudio.ps1) use both save modes. Run `ctest -R "vessels|orchard|botanical|material_scene"` in the build for the headless controls. [G1e evidence](../benchmarks/results/g1e/README.md).
