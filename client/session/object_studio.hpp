@@ -129,7 +129,7 @@ public:
         auto &p=plan.at(index);
         auto &d=Scene::library().definitions.at(p.definition);
         line(14,14,mint,"OBJECT STUDIO    /    #%u    /    %u of %u     /    PgUp   Mills",p.id,index+1,unsigned(plan.size()));
-        line(14,44,cream,"Riverlands workshop     Pad + %.2f m     %u occupied cells     %u cells/m",Scene::height,d.object.cells,d.object.scale);
+        line(14,44,cream,"Riverlands workshop     Pad + %.2f m     %u occupied cells     %u cells/m",Scene::height,d.cells,d.scale);
         line(14,74,sand,"%.84s",status.c_str());
         const char *labels[]={"Asset","X","Z","Yaw"};
         for(int i=0;i<4;++i) {

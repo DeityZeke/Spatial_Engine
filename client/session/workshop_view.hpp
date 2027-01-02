@@ -6,6 +6,7 @@
 #include "authored_scene.hpp"
 #include "material_scene.hpp"
 #include "sculpted.hpp"
+#include <iostream>
 
 namespace clearing::shared {
 // Derive the same local boxes as the authority. Only changes to the shape,
@@ -22,8 +23,13 @@ class WorkshopScene {
     preview::TerrainInstallation site;
     size_t fixed{};
     std::vector<Box> plinths;
-    std::vector<unsigned> offsets;
-    unsigned objectTable{};
+    struct Prepared {
+        unsigned id,offset;
+        MaterialScene::Geometry geometry;
+        std::shared_ptr<const std::vector<unsigned>> words;
+    };
+    std::vector<Prepared> visible;
+    unsigned geometryStart{},geometryLimit{},objectTable{};
     // One shared image per definition. Studio floor drafts use up to 16 poses.
     static constexpr unsigned stride=7+3*MaterialScene::maxCuts;
     using Packet=std::array<unsigned,1+stride*16+6>;
@@ -169,20 +175,22 @@ public:
             result[k++]=i.yaw;
             result[k++]=look(scene.definitions.at(i.definition).object);
         }
-        this->offsets.clear();
-        for(auto &d:MaterialScene::library().definitions) {
-            auto image=d.object.display();
-            result.insert(result.end(),d.object.paintFields.begin(),d.object.paintFields.end());
-              // Local presentation hint in the unused upper byte of RGB.
-              // Keep the authored palette and the static comparison unchanged.
-              for(unsigned slot=1;slot<d.object.palette.size();++slot) {
-                  auto kind=MaterialScene::binding(unsigned(this->offsets.size()),slot);
-                  auto &colour=image.words.at(image.words.at(7)+slot);
-                  colour=(colour&0xffffffu)|(unsigned(kind)<<24);
-              }
-            this->offsets.push_back(base+unsigned(result.size()));
-            result.insert(result.end(),image.words.begin(),image.words.end());
+        // A fixed terrain allocation needs a bounded working area. Reserve
+        // at most the largest simultaneously selectable set, without
+        // preparing any catalogue images. 64K words covers each directory,
+        // native templates, palette and paint fields.
+        visible.clear();
+        geometryStart=base+unsigned(result.size());
+        std::array<unsigned,16> largest{};
+        unsigned limit=studio?16:MaterialScene::capacity;
+        for(auto &d:MaterialScene::library().definitions){
+            auto smallest=std::min_element(largest.begin(),largest.begin()+limit);
+            *smallest=std::max(*smallest,d.chunks);
         }
+        unsigned chunks=0;
+        for(auto size:largest)chunks+=size;
+        result.resize(result.size()+4096*std::min(MaterialScene::workingChunks,chunks)+65536*limit);
+        geometryLimit=base+unsigned(result.size());
         if(studio)result.resize(result.size()+botany::capacity+botany::treeCapacity);
         // Filled by the initial Vulkan upload, shared by all assets.
         result.resize(result.size()+std::tuple_size_v<appearance::Fields>);
@@ -196,6 +204,49 @@ public:
     unsigned fieldStart() const {return objectTable-unsigned(std::tuple_size_v<appearance::Fields>);}
     void upload(preview::Vulkan &renderer,const std::optional<MaterialScene::View> &view,
                 unsigned detail,bool dusk,Vec wick={},float flameTime=0,const std::vector<float> *scales=nullptr) {
+        // Camera movement, edits and repeated poses share immutable images.
+        // Repack only on a change of the distinct definition set.
+        auto wanted=[&](unsigned id){
+            return view && std::ranges::any_of(view->items,[&](auto &i){return i.pose.definition==id;});
+        };
+        auto locate=[](const auto &list,unsigned id){
+            return std::ranges::find(list,id,&Prepared::id);
+        };
+        bool change=std::ranges::any_of(visible,[&](auto &d){return !wanted(d.id);});
+        if(view)for(auto &item:view->items)
+            change|=locate(visible,item.pose.definition)==visible.cend();
+        std::vector<Prepared> pending;
+        std::vector<preview::Vulkan::Write> writes;
+        if(change && view){
+            MaterialScene::checkWorkingSet(*view);
+            unsigned cursor=geometryStart;
+            for(auto &item:view->items){
+                unsigned id=item.pose.definition;
+                if(locate(pending,id)!=pending.cend())continue;
+                auto prior=locate(visible,id);
+                if(prior!=visible.cend())pending.push_back(*prior);
+                else{
+                    auto obj=MaterialScene::acquire(id);
+                    auto image=obj->display();
+                    for(unsigned slot=1;slot<obj->palette.size();++slot){
+                        auto &colour=image.words.at(image.words.at(7)+slot);
+                        colour=(colour&0xffffffu)|(unsigned(MaterialScene::binding(id,slot))<<24);
+                    }
+                    pending.push_back({id,0,obj,std::make_shared<const std::vector<unsigned>>(std::move(image.words))});
+                }
+                auto &entry=pending.back();
+                auto &fields=entry.geometry->paintFields;
+                if(fields.size()+entry.words->size()>geometryLimit-cursor)
+                    throw std::length_error("Workshop image budget");
+                entry.offset=cursor+unsigned(fields.size());
+                if(prior==visible.cend() || prior->offset!=entry.offset){
+                    writes.push_back({cursor,fields});
+                    writes.push_back({entry.offset,*entry.words});
+                }
+                cursor=entry.offset+unsigned(entry.words->size());
+            }
+        }
+        const auto &images=change?pending:visible;
         Packet next{};
         if(view) {
             next[0]=unsigned(view->items.size());
@@ -203,12 +254,13 @@ public:
             for(auto &item:view->items) {
                 auto &p=item.pose;
                 unsigned k=start;
-                next.at(k++)=offsets.at(p.definition);
+                auto &image=*locate(images,p.definition);
+                next.at(k++)=image.offset;
                 for(int j=0;j<3;++j)next.at(k++)=std::bit_cast<unsigned>(float(p.origin[j]));
                 // Studio only. Four yaw values fit in the low mantissa bits.
                 auto scale=scales?std::bit_cast<unsigned>(scales->at((start-1)/stride))&~3u:0u;
                 next.at(k++)=p.yaw|scale;
-                next.at(k++)=look(MaterialScene::library().definitions.at(p.definition).object);
+                next.at(k++)=look(*image.geometry);
                 next.at(k++)=unsigned(item.cuts.size());
                 for(auto &cut:item.cuts)for(int v:cut)next.at(k++)=unsigned(v);
                 start+=stride;
@@ -218,12 +270,22 @@ public:
         next[meta++]=detail;next[meta++]=dusk;
         for(int j=0;j<3;++j)next[meta++]=std::bit_cast<unsigned>(float(wick[j]));
         next[meta]=std::bit_cast<unsigned>(flameTime);
-        if(previous!=next) {
+        if(change || previous!=next) {
             // A flickering wick changes only the presentation tail.
             constexpr unsigned tail=std::tuple_size_v<Packet>-6;
             unsigned skip=std::equal(next.begin(),next.begin()+tail,previous.begin())?tail:0;
             preview::Vulkan::Write write{objectTable+skip,std::span(next).subspan(skip)};
-            renderer.uploadWords({&write,1});
+            writes.push_back(write);
+            renderer.uploadWords(writes);
+            if(change){
+                visible.swap(pending);
+                pending.clear();
+                size_t prepared=0;
+                for(auto &p:visible)prepared+=p.words->size()+p.geometry->paintFields.size();
+                std::cout<<"Workshop catalogue "<<MaterialScene::library().definitions.size()
+                         <<" resident "<<MaterialScene::resident()<<" prepared "<<visible.size()
+                         <<" bytes "<<prepared*4<<" poses "<<next[0]<<std::endl;
+            }
             previous=next;
         }
     }

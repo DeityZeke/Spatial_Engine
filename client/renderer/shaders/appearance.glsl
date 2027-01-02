@@ -1,6 +1,6 @@
 // The shared word buffer contains one packed linear R8 field library
 // immediately before the variable workshop packet. No per-instance images.
-const uint fieldWords=61440u;
+const uint fieldWords=73728u;
 uint appearanceMode;
 float sampleGray(uint base,ivec3 k,int n){
     k&=ivec3(n-1);

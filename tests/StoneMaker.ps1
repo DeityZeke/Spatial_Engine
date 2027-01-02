@@ -67,8 +67,9 @@ $stone=switch($item){
     quartz    {33,8,748,22,14,22,13,28,49,0,100}
     mudrock   {32,9,56,47,21,40,9,76,69,71,0}
     ironore   {30,10,79,39,28,40,6,43,94,93,0}
-    default {throw "Unknown design $item"}
+    default {$null}
 }
+if(!$stone){. (Join-Path $PSScriptRoot 'HouseMaker.ps1');return}
 Invoke-MakerButton 83
 if($item -eq 'quartz'){Select-MakerProfile 1 24}
 Select-MakerProfile $stone[0]

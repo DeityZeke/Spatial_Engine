@@ -103,7 +103,8 @@ void admission() {
     // authored centre and the derived native pivot differ on many cells.
     for(unsigned d=0;d<M::library().definitions.size();++d)for(unsigned turn=0;turn<4;++turn) {
         if(d==3 && turn%2==0)continue;
-        if(M::library().definitions[d].file=="terrace.mvx" && turn%2) {
+        auto size=M::library().definitions[d].local;
+        if((size.hi-size.lo)[turn%2?2:0]>1.55) {
             rejects([&]{M::validate({{41,d,3.65,-2.7,turn}});});
             continue;
         }
@@ -122,6 +123,7 @@ void admission() {
             check(hit && hit->id==41 && hit->definition==d);
         }
     }
+    check(RoomLayout::read(Bay::folder()/"home.plan").project().items.size()==8);
     M scene(plan);
     check(!scene.active() && scene.revision()==0);
     auto first=scene.checkpoint();
@@ -136,9 +138,15 @@ void admission() {
     auto workshop=shop.view(yard().eye,1);
     auto parts=workshopParts(workshop);
     check(workshop.visible && !parts.empty());
+    auto roomItems=RoomLayout::read(Bay::folder()/"home.plan").project();
+    for(auto &item:roomItems.items)for(auto &part:parts)
+        if(part.id!=8000 && part.color>>24!=6 && overlaps(item.pose.bounds,part.bounds)){
+            std::cout<<"home overlap "<<item.pose.id<<" "<<part.bounds.lo.x<<" "<<part.bounds.lo.z<<"\n";
+            check(false);
+        }
     for(auto layout:{plan,stoves(),M::readPlan(Bay::folder()/"compare.plan"),M::readPlan(Bay::folder()/"forms.plan"),
                      M::readPlan(Bay::folder()/"finishes.plan"),M::readPlan(Bay::folder()/"shaping.plan"),
-                     M::readPlan(Bay::folder()/"quarry.plan"),M::readPlan(Bay::folder()/"furniture.plan"),M::readPlan(Bay::folder()/"patio.plan")}) {
+                     M::readPlan(Bay::folder()/"linen.plan"),M::readPlan(Bay::folder()/"quarry.plan"),M::readPlan(Bay::folder()/"furniture.plan"),M::readPlan(Bay::folder()/"patio.plan")}) {
         M pieces(layout);
         for(unsigned k=0;k<layout.size();++k) {
             auto view=pieces.view(1);
@@ -164,13 +172,15 @@ void admission() {
     }
 }
 void cycle(const M::Plan &plan) {
+    check(RoomLayout::read(Bay::folder()/"home.plan").project().items.size()==8);
     M scene(plan);
     auto before=scene.view(1),witness=scene.view(2);
     auto &piece=before.items.front();
     auto &other=before.items.at(1);
     auto &def=M::library().definitions[piece.pose.definition];
+    auto object=M::acquire(piece.pose.definition);
     auto initial=scene.remaining(0);
-    auto bytes=authored::serialize(def.object);
+    auto bytes=authored::serialize((*object));
     auto w=scene.approach(0);
     auto hit=M::target(before,w);
     check(hit && hit->id==piece.pose.id);
@@ -183,13 +193,13 @@ void cycle(const M::Plan &plan) {
     auto cut=scene.view(1);
     check(cut.carrying && !cut.waiting && !scene.view(2).carrying && cut.parcelKg>0);
     check(cut.items[0].cuts.size()==1 && cut.items[1]==other && witness==before);
-    check(authored::serialize(def.object)==bytes);
+    check(authored::serialize((*object))==bytes);
     close(cut.items.front().kg+cut.parcelKg,piece.kg);
     // Independent full recount from native cells outside the aligned cube.
     auto key=cut.items[0].cuts[0];
-    std::vector<double> live(def.object.palette.size()),removed(live.size());
-    auto pitch=1./def.object.scale;
-    def.object.each([&](auto k,unsigned word) {
+    std::vector<double> live((*object).palette.size()),removed(live.size());
+    auto pitch=1./(*object).scale;
+    (*object).each([&](auto k,unsigned word) {
         bool out=false;
         for(int i=0;i<3;++i)out|=k[i]<key[i] || k[i]>=key[i]+8;
         (out?live:removed)[word&4095]+=Bay::fraction(word)*pitch*pitch*pitch;
@@ -326,7 +336,8 @@ void profile() {
     M::Plan single{both[0]};
     M clean(both),edit=clean;
     auto w=clean.approach(0);
-    auto &source=M::library().definitions.at(3).object;
+    auto pinned=M::acquire(3);
+    auto &source=*pinned;
     auto noop=[]{};
     // Start both cut samples from pristine vector capacities. Reusing
     // the last edited owner's allocation would hide the first cut cost.
@@ -375,14 +386,55 @@ void profile() {
              <<", checkpoint before/after "<<clean.checkpoint().size()<<"/"<<saved.size()
              <<", view before/after "<<wire(clean.view(1)).size()<<"/"<<live.size()<<"\n";
 }
+void catalogueCheck(unsigned expected){
+    auto begin=Clock::now();
+    auto &entries=M::library().definitions;
+    check(entries.size()==expected && expected>64 && M::resident()==0);
+    unsigned last=expected-1;
+    size_t chunks=0;
+    for(auto &d:entries)chunks+=d.chunks;
+    std::cout<<"registered "<<entries.size()<<" source chunks "<<chunks<<" resident "<<M::resident()
+             <<" validation ms "<<std::chrono::duration<double,std::milli>(Clock::now()-begin).count()<<"\n";
+    {
+        auto path=fs::temp_directory_path()/("extended-"+std::to_string(std::random_device{}())+".plan");
+        M::Plan plan{{601,last,3.65,-3,0},{602,last,3.65,-2,1}};
+        M::savePlan(path,plan);
+        check(M::readPlan(path)==plan && M::resident()==0);
+        fs::remove(path);
+        M two(plan);
+        auto view=two.view(1);
+        check(view.items.size()==2 && view.items.back().pose.definition==last && M::resident()==1);
+        unchanged(two);
+        auto a=M::acquire(last),b=M::acquire(last);
+        check(a==b && M::resident()==1);
+        auto first=M::acquire(0);
+        check(first!=a && M::resident()==2);
+        std::cout<<entries.back().file<<" index "<<last<<" two owners one pinned model, second definition resident "<<M::resident()<<"\n";
+        rejects([&]{M::acquire(expected);});
+        auto bad=plan;
+        bad.resize(7);
+        rejects([&]{M::validate(bad);});
+        check(M::resident()==2);
+    }
+    check(M::resident()==0);
+    std::cout<<"after release resident "<<M::resident()<<"\n";
+}
 }
 int main(int argc,char **argv) try {
+    if(argc==3 && std::string_view(argv[1])=="--catalogue"){catalogueCheck(unsigned(std::stoul(argv[2])));return 0;}
     std::cout<<std::setprecision(12);
     if(argc==2 && std::string_view(argv[1])=="--profile"){profile();return 0;}
     admission();
     cycle(M::defaults());
     cycle(M::readPlan(Bay::folder()/"c3i.plan"));
     cycle(stoves());
+    auto linens=M::readPlan(Bay::folder()/"linen.plan");
+    M cotton(linens);
+    check(cotton.cut(1,cotton.approach(0),linens.front().id));
+    check(cotton.outstanding().cubicMetres[unsigned(M::Material::cloth)]>0 && cotton.checkpoint().at(3)=='3');
+    unchanged(cotton);
+    check(cotton.deliver(1,yard()));
+    unchanged(cotton);
     auto quarry=M::readPlan(Bay::folder()/"quarry.plan");
     M pieces(quarry);
     check(pieces.checkpoint().at(3)=='1');

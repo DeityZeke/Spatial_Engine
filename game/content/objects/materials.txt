@@ -1,4 +1,4 @@
-MATERIALS1 63
+MATERIALS1 71
 stool-g1.mvx 3 17 timber 18 timber 11 brass
 mug-g1.mvx 2 19 ceramic 20 ceramic
 flower-g1.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
@@ -62,6 +62,14 @@ mudrock.mvx 3 9 shale 21 shale 11 clay
 ironore.mvx 2 10 iron_ore 22 iron_ore
 pail.mvx 5 4 iron 5 iron 11 brass 17 timber 18 timber
 pickaxe.mvx 4 4 iron 7 iron 11 brass 18 timber
+cot.mvx 5 17 timber 18 timber 11 brass 19 cloth 20 cloth
+hutch.mvx 6 17 timber 18 timber 11 brass 9 brass 19 cloth 20 cloth
+chest.mvx 5 17 timber 18 timber 11 brass 4 iron 5 iron
+hamper.mvx 2 17 plant 18 plant
+linen.mvx 2 19 cloth 20 cloth
+cushion.mvx 2 22 cloth 19 cloth
+sack.mvx 2 17 cloth 18 cloth
+chisel.mvx 5 18 timber 4 iron 5 iron 7 iron 11 brass
 FOCUS1 5
 seat.mvx 0.88 0.96 0.56
 terrace.mvx 0.52 0.75 0.63

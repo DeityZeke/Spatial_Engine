@@ -36,7 +36,7 @@ class RoomStudio {
     }
 public:
     GardenStudio garden;
-    StoneStudio stones;
+    SampleStudio stones;
     bool inspecting()const{return active && (stones.active || garden.active);}
     void pointer(Terrain &terrain,double yaw,double pitch,double steps){
         if(stones.active)stones.pointer(yaw,pitch,steps);
@@ -88,7 +88,21 @@ public:
         message.clear();
         try {
             if(key=='V'){leave();garden.active=false;return;}
+            if(key==VK_F6){
+                if(stones.active && stones.home)stones={};
+                else{
+                    SampleStudio trial;
+                    trial.household(Room::read(AuthoredScene::folder()/"home.plan"));
+                    stones=std::move(trial);
+                }
+                return;
+            }
+            if(stones.active && stones.home && key==VK_RETURN){
+                open(AuthoredScene::folder()/"home.plan");
+                garden.active=false;stones={};return;
+            }
             if(key==VK_F5){
+                if(stones.home)stones={};
                 if(stones.active)stones.active=false;else stones.start();
                 return;
             }
@@ -180,7 +194,7 @@ public:
         line(14,44,cream,"%s #%u    X %+d   Z %+d cm    %u deg    Base #%u    %s",picking()?"Edit":"New",
             picking()?layout.props[selected].id:nextId,x,z,90*angle,support,Room::defs()[brush].file.c_str());
         line(14,74,sand,"%s",message.empty()?"Home New at centre    Insert Copy to cursor    Tab Select    Delete Remove":message.c_str());
-        line(14,324,sand,"%s","F5 Stones    S Grove    I Shelf    [ Bottle    ] Tack hammer    / Dish");
+        line(14,324,sand,"%s","F6 Household    F5 Stones    S Grove    I Shelf    [ Bottle    ] Tack hammer    / Dish");
         line(14,354,mint,"%s","P Orchard  G Garden  B Plants   Q Chair  W Crate  E Mallet  Y Caddy  Z/X Pots  M Bench  U Fork");
         line(14,384,cream,"%s","1 Table   2 Stool   3 Bowl   4 Candle   5 Mug   6 Daisy   7 Garden   8 9 Rocks   0 Vase");
         line(14,414,cream,"Arrows Move %d cm   F Step   T Table / floor   R Turn   +/- Browse   Enter Set",step);

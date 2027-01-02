@@ -4,7 +4,7 @@
 
 // Presentation recipes only. No scaled placement enters a physical plan.
 namespace clearing::shared {
-class StoneStudio {
+class SampleStudio {
     using M=MaterialScene;
     using Room=RoomLayout;
     static constexpr const char *files[]{"crag","basalt","mossrock","redbed","flagstone","obsidian",
@@ -44,7 +44,10 @@ class StoneStudio {
             double f=.92+.16*roll();
             add(kind,x,base,z,size*f,turn);
         };
-        if(page==0){
+        if(home){
+            result=*home;
+            sizes.assign(result.items.size(),1.f);
+        }else if(page==0){
             // Two rows across the workshop pad. Small objects nearest.
             constexpr unsigned order[]{0,2,6,9,8,7,1,3,11,10,5,4};
             for(int i=0;i<12;++i)add(order[i],i<6?4.:3.25,0,-4.21+.60*(i%6),0,order[i]>=10?1:0);
@@ -102,6 +105,15 @@ class StoneStudio {
         if(solo){
             result.items={result.items.at(index)};
             sizes={sizes.at(index)};
+            if(home){
+                // Isolate on an unobstructed part of the pad. Preserve
+                // native orientation, height and size, and the source pose.
+                auto &p=result.items.front().pose;
+                auto mid=(p.bounds.lo+p.bounds.hi)*.5;
+                Vec shift{3.65-mid.x,0,-3.4-mid.z};
+                p.origin=p.origin+shift;
+                p.bounds={p.bounds.lo+shift,p.bounds.hi+shift};
+            }
         }
         scene=std::move(result);
         scales=std::move(sizes);
@@ -115,8 +127,14 @@ class StoneStudio {
             auto b=selected().bounds;
             centre=(b.lo+b.hi)*.5;
             auto e=b.hi-b.lo;
-            distance=std::max({e.x,e.y,e.z})*1.85;
-            slope=page==5 && index>=5?.65:.39;
+            distance=std::max({e.x,e.y,e.z})*(home && (index==0 || index==4)?1.40:1.85);
+            slope=home?(index==0?.72:index==1?.24:.55):page==5 && index>=5?.65:.39;
+            if(home){
+                constexpr double angles[]{.31,.3,.29,.37,-.34,.75,.38,1.1};
+                if(index<std::size(angles))orbit=angles[index];
+            }
+        }else if(home){
+            centre={3.65,.31,-2.7};distance=3.42;slope=.91;orbit=-.29;
         }else{
             constexpr Vec centres[]{{3.65,.12,-2.7},{3.66,.02,-2.68},{9.47,.5,-4.},{9.5,2.,-3.},{9.7,.15,-4.}};
             constexpr double ranges[]{3.15,.75,5.3,9.,7.5};
@@ -125,7 +143,11 @@ class StoneStudio {
     }
 public:
     bool active{};
-    std::optional<M::View> scene;
+    std::optional<M::View> scene,home;
+    void household(const Room &layout){
+        home=layout.project();
+        start();
+    }
     std::vector<float> scales;
     void start(){
         if(!scene)compose();
@@ -150,6 +172,7 @@ public:
             if(flight)flight.reset();else flight=view();
             return;
         }
+        if(home && k!=VK_TAB && k!=VK_HOME && k!='C' && k!='U')return;
         if(k>=49 && k<=54){
             next.page=k-49;next.focused=next.page==5;next.solo=false;next.index=0;
         }else if(k==VK_TAB){next.index=(index+1)%count;next.focused=true;}
@@ -181,6 +204,15 @@ public:
         auto mint=RGB(149,240,210),sand=RGB(255,207,143);
         auto &p=selected();
         auto d=p.bounds.hi-p.bounds.lo;
+        if(home){
+            line(14,14,mint,"HOUSEHOLD   /   %s   %u of %u    %.0f x %.0f x %.0f mm",
+                Room::defs()[p.definition].file.c_str(),index+1,count,1000*d.x,1000*d.y,1000*d.z);
+            line(14,44,sand,"%s","F6 Return    Enter Replace room draft with sample    Tab Next    U Isolate    C Group    H Hide");
+            line(14,484,mint,"%s",flight?"Space Orbit    WASD Move    Q E Height    Drag Look    Wheel Zoom":
+                "Space Fly    A D Orbit    Home Frame    F2 Detail");
+            if(!error.empty())line(14,454,sand,"%s",error.c_str());
+            return;
+        }
         line(14,14,mint,"STONES   /   %s   %u of %u    %s    %.1f x %.1f x %.1f mm    Seed %u",
             pages[page],index+1,count,Room::defs()[p.definition].file.c_str(),1000*d.x,1000*d.y,1000*d.z,seed);
         line(14,44,sand,"%s","1 Library   2 Gravel   3 Boulders   4 Outcrop   5 Bank   6 Size tour    F5 Return    H Hide");

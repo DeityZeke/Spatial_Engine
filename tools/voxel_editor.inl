@@ -3,6 +3,7 @@
 #include "voxel_shaping.inl"
 #include "voxel_organic.inl"
 #include "voxel_stone.inl"
+#include "voxel_textile.inl"
 struct Panel {
     ComponentShelf shelf;
     HWND operation{},corner{},plane{},depthField{},mask{};
@@ -100,7 +101,8 @@ struct Panel {
             L"Grip arc",L"Leaf diagonal",L"Bevel disk",
             L"Modular disk",L"Modular tube",L"Modular arch",L"Modular grip",
             L"Modular rim",L"Tapered rod",L"Faceted knob",L"Curved rod",L"Petal cup",L"Leaf ridge",L"Turn 16 sides",L"Turn 8 sides",L"Rock cuts",L"Taper stem",L"Rising leaf",L"Rosette 8",
-            L"Stone by mineral",L"Fractured",L"Weathered",L"Layered",L"River pebble",L"Mossy",L"Column"});
+            L"Stone by mineral",L"Fractured",L"Weathered",L"Layered",L"River pebble",L"Mossy",L"Column",
+            L"Pleated cloth",L"Draped cover",L"Cushion",L"Woven basket",L"Tied sack"});
         detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
         vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
         label(8,69,102,L"Size   X / Y / Z");
@@ -136,11 +138,16 @@ struct Panel {
             control(8+150*i,168,75,87+i,params[i],L"STATIC",SS_CENTERIMAGE);
             control(84+150*i,168,55,118+i,values[i],L"EDIT",ES_CENTER|WS_BORDER);
         }
+        control(8,168,135,126,L"Spacing (4-48)",L"STATIC",SS_CENTERIMAGE);
+        control(145,168,60,123,L"12",L"EDIT",ES_CENTER|WS_BORDER);
+        control(222,168,145,127,L"Trim paint (1-24)",L"STATIC",SS_CENTERIMAGE);
+        control(375,168,60,124,L"19",L"EDIT",ES_CENTER|WS_BORDER);
+        control(452,168,255,125,L"Smooth fold crests",L"BUTTON",BS_AUTOCHECKBOX);
         label(907,168,99,L"Rock seed");
         control(1005,168,88,116,L"7",L"EDIT",ES_CENTER|WS_BORDER);
         label(8,201,54,L"Detail");
         combo(62,201,166,75,{L"Original",L"Shared 2D",L"Shared 3D",L"Hybrid",L"Coarse 16 mm",L"Filtered",L"Fine 2 mm"});
-        combo(235,201,125,76,{L"By paint",L"Wood",L"Mineral",L"Ceramic",L"Metal",L"Foliage"});
+        combo(235,201,125,76,{L"By paint",L"Wood",L"Mineral",L"Ceramic",L"Metal",L"Foliage",L"Fabric"});
         label(369,201,81,L"Strength %");
         control(449,201,56,117,L"24",L"EDIT",ES_CENTER|WS_BORDER);
         label(515,201,62,L"Repeat");
@@ -162,8 +169,11 @@ struct Panel {
         setting=false;
     }
     void invalidate() {
-        bool stoneBrush=SendMessageW(profile,CB_GETCURSEL,0,0)>=29;
-        for(int id:{85,86,115})ShowWindow(GetDlgItem(window,id),stoneBrush?SW_HIDE:SW_SHOWNA);
+        auto brushId=SendMessageW(profile,CB_GETCURSEL,0,0);
+        bool cloth=brushId>=36,stoneBrush=brushId>=29 && !cloth;
+        for(int id:{123,124,125,126,127})ShowWindow(GetDlgItem(window,id),cloth?SW_SHOWNA:SW_HIDE);
+        EnableWindow(GetDlgItem(window,125),brushId==36 || brushId==37);
+        for(int id:{85,86,115})ShowWindow(GetDlgItem(window,id),stoneBrush || cloth?SW_HIDE:SW_SHOWNA);
         for(int i=0;i<5;++i)for(int id:{87+i,118+i})
             ShowWindow(GetDlgItem(window,id),stoneBrush?SW_SHOWNA:SW_HIDE);
         const int op=tool();
@@ -253,9 +263,9 @@ struct Panel {
             return shaping::shape(model,{origin,size,int(SendMessageW(corner,CB_GETCURSEL,0,0)),depth,
                 int(SendMessageW(plane,CB_GETCURSEL,0,0))},tool());
         }
-        if(size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
-        Change result;
         auto style=SendMessageW(profile,CB_GETCURSEL,0,0);
+        if(style<36 && size[0]*size[1]*size[2]>131072)throw std::runtime_error("Reduce brush to 131072 cells or fewer.");
+        Change result;
         std::optional<shaping::Turned> turned;
         if(style>=23) {
             shaping::require(action==Add,"These shape tools create new forms. Select Box to paint or erase a region.");
@@ -265,9 +275,11 @@ struct Panel {
                 auto param=[&](int id){
                     BOOL ok{};
                     auto value=GetDlgItemInt(window,id,&ok,FALSE);
-                    shaping::require(ok,"Enter whole stone parameters.");
+                    shaping::require(ok,"Enter whole brush parameters.");
                     return value;
                 };
+                if(style>=36)return textile::generate(size,origin,model,brush,textile::Brush(style-36),
+                    int(param(123)),param(124),IsDlgButtonChecked(window,125)==BST_CHECKED);
                 return stone::generate(size,origin,model,brush,
                     {unsigned(style-29),param(116),param(118),param(119),param(120),param(121),param(122)});
             }
@@ -609,7 +621,8 @@ struct Panel {
         int style=int(SendMessageW(profile,CB_GETCURSEL,0,0));
         std::wstring tool=shelf.active() && mode==Add?L"Object placement":style>=13?L"Modular profile":
             style>=4?L"Fitted brush":L"Stamp   "+wide(art::shapeNames[shape]);
-        if(style>=29 && this->tool()<0)text(12,base+79,L"Stone    /    Pick mineral in first row    /    4-16 sides    /    Sand lower sides with equal X and Z    /    New stone replaces draft",0xa2ecdb);
+        if(style>=36 && this->tool()<0)text(12,base+79,L"Textile    /    Trim is a palette number    /    X across folds    /    Z along folds    /    Choose Fabric in Detail",0xa2ecdb);
+        else if(style>=29 && this->tool()<0)text(12,base+79,L"Stone    /    Pick mineral in first row    /    4-16 sides    /    Sand lower sides with equal X and Z    /    New stone replaces draft",0xa2ecdb);
         else if(this->tool()>=0)text(12,base+79,L"Selection = lower corner + size XYZ     /     Sand a round section or quadrant     /     Bevel uses one top XZ layer     /     Esc cancels preview",0xa2ecdb);
         else text(12,base+79,tool+L"    /    "+wide(model.labels[brush])+(shelf.active() && mode==Add ?
             L"       Original palette unless tinted. Overlap rejects the group. Step uses world cells." :
@@ -642,7 +655,7 @@ LRESULT CALLBACK panelProc(HWND window,UINT message,WPARAM w,LPARAM l) {
             return 0;
         case WM_COMMAND:
             if(LOWORD(w)>=100) {
-                if(HIWORD(w)==EN_CHANGE && LOWORD(w)!=117 && !p->setting) {
+                if((HIWORD(w)==EN_CHANGE || (LOWORD(w)==125 && HIWORD(w)==BN_CLICKED)) && LOWORD(w)!=117 && !p->setting) {
                     p->hover.reset();p->preview=true;p->invalidate();
                 }
             } else if(LOWORD(w) && (HIWORD(w)==BN_CLICKED || HIWORD(w)==CBN_SELCHANGE)) {

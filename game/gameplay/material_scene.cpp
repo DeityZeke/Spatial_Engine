@@ -2,6 +2,7 @@
 #include "bounds_query.hpp"
 #include "rigid_body.hpp"
 #include <iomanip>
+#include <mutex>
 #include <sstream>
 
 namespace clearing::shared {
@@ -12,11 +13,12 @@ using records::valid;
 using Stock=M::Stock;
 using Material=M::Material;
 constexpr std::array<std::string_view,unsigned(Material::count)> names{"timber","iron","brass","ceramic","plant",
-    "granite","basalt","limestone","sandstone","slate","obsidian","marble","quartz","shale","iron_ore","clay","sand"};
+    "granite","basalt","limestone","sandstone","slate","obsidian","marble","quartz","shale","iron_ore","clay","sand","cloth"};
 constexpr std::array<double,names.size()> densities{Timber::density,7200,8500,2350,600,
-    2700,2950,2450,2250,2750,2400,2680,2650,2480,4100,1850,1580}; // game recipes, kg/m3
+    2700,2950,2450,2250,2750,2400,2680,2650,2480,4100,1850,1580,260}; // game recipes, kg/m3
 constexpr unsigned legacyKinds=5,extended=0x3254414d; // MAT2
 constexpr unsigned magic=0x3154414d; // MAT1
+constexpr unsigned textile=0x3354414d,mineralKinds=17; // MAT3
 constexpr double gravity=9.81;
 void expect(bool ok,std::string_view why) {
     if(!ok)throw std::invalid_argument(std::string(why));
@@ -33,27 +35,39 @@ struct Recipe {
     Stock initial;
     unsigned feet{};
 };
+mvx::Bytes readAsset(const std::string &file){
+    auto dir=A::folder();
+    if(file.starts_with("parts/"))expect(file.size()>10 && !std::filesystem::is_symlink(dir/"parts"),"Invalid parts folder");
+    auto path=dir/file;
+    expect(std::filesystem::is_regular_file(path) && !std::filesystem::is_symlink(path),"Missing "+file);
+    return save::read(path,save::Budget::largeField);
+}
 struct Library {
-    A scene;
+    M::Catalogue scene;
+    mutable std::mutex lock;
+    mutable std::map<unsigned,std::weak_ptr<const authored::Object>> loaded;
+    std::vector<M::Id> beforeAsset;
     std::vector<Recipe> recipes;
     std::vector<M::Id> revisions;
     Library() {
         auto dir=A::folder();
-        auto bytes=save::read(dir/"materials.txt");
-        expect(bytes.size()<=16384,"Oversized material manifest");
+        auto path=dir/"materials.txt";
+        constexpr auto manifestBytes=4u*1024*1024;
+        expect(std::filesystem::file_size(path)<=manifestBytes,"Oversized material manifest");
+        auto bytes=save::read(path,save::Budget::largeField);
+        expect(bytes.size()<=manifestBytes,"Oversized material manifest");
         std::istringstream in(std::string(bytes.begin(),bytes.end()));
         in.imbue(std::locale::classic());
         std::string label;
         unsigned count;
         // Registered definitions have a separate budget from placed objects.
         // Leave room for authored additions without replacing saved indices.
-        constexpr unsigned maxDefinitions=64;
+        constexpr unsigned maxDefinitions=65535;
         expect(in>>label>>count && label=="MATERIALS1" && count && count<=maxDefinitions,"Invalid material manifest");
         // Fingerprint the parsed physical contract and native source bytes.
         // Never bind a material from an RGB value or palette label.
         std::uint64_t hash=14695981039346656037ull;
         auto append=[&](const auto &data){for(auto b:data)hash=(hash^uint8_t(b))*1099511628211ull;};
-        unsigned chunks=0;
         for(unsigned i=0;i<count;++i) {
             unsigned n;
             std::string file;
@@ -61,14 +75,14 @@ struct Library {
                    file.find('.')==file.size()-4 &&
                    file.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.",file.starts_with("parts/")?6:0)==std::string::npos,
                    "Invalid material definition");
-            expect(std::ranges::none_of(scene.definitions,[&](auto &d){return d.file==file;}),"Duplicate MVX definition");
-            if(file.starts_with("parts/"))expect(file.size()>10 && !std::filesystem::is_symlink(dir/"parts"),"Invalid parts folder");
-            auto path=dir/file;
-            expect(std::filesystem::is_regular_file(path) && !std::filesystem::is_symlink(path),"Missing "+file);
-            auto asset=save::read(path,save::Budget::largeField);
-            auto &d=scene.definitions.emplace_back(A::decodeDefinition(file,asset));
-            chunks+=unsigned(d.object.chunks.size());
-            expect(chunks<=4096,"Workshop geometry exceeds 4096 chunks");
+            expect(scene.byFile.emplace(file,i).second,"Duplicate MVX definition");
+            // Stream validation, including the previous ordered pin. Drop
+            // the temporary object before inspecting the next file.
+            auto asset=readAsset(file);
+            auto d=A::decodeDefinition(file,asset);
+            auto chunks=unsigned(d.object.chunks.size());
+            expect(chunks<=M::workingChunks,"Definition exceeds workshop geometry budget");
+            scene.definitions.push_back({file,d.local,d.focus,d.object.cells,d.object.scale,chunks});
             auto &recipe=recipes.emplace_back();
             recipe.bindings.resize(d.object.palette.size(),Material::count);
             for(unsigned j=0;j<n;++j) {
@@ -92,7 +106,7 @@ struct Library {
                     recipe.initial.cubicMetres[unsigned(m)]+=d.cubicMetres[slot];
                 }
             }
-            append(spec.data);append(file);append(asset);
+            append(spec.data);append(file);beforeAsset.push_back(hash);append(asset);
             revisions.push_back(hash);
             d.object.each([&](mvx::Key k,unsigned word) {
                 if(k[1]<=d.local.lo.y*d.object.scale &&
@@ -110,10 +124,9 @@ struct Library {
                 Vec f;
                 expect(in>>label>>f.x>>f.y>>f.z && f.x>=0 && f.x<=1 && f.y>=0 && f.y<=1 &&
                        f.z>=0 && f.z<=1,"Invalid framing point");
-                auto &defs=scene.definitions;
-                auto it=std::ranges::find(defs,label,&A::Definition::file);
-                expect(it!=defs.end() && !recipes[it-defs.begin()].focus,"Duplicate or unknown framing entry");
-                recipes[it-defs.begin()].focus=f;
+                auto it=scene.byFile.find(label);
+                expect(it!=scene.byFile.end() && !recipes[it->second].focus,"Duplicate or unknown framing entry");
+                recipes[it->second].focus=f;
             }
             in>>std::ws;
         }
@@ -174,7 +187,36 @@ bool airborne(const M::Item &item) {return !item.supported && item.pose.bounds.l
 constexpr unsigned maxFallSteps=22; // ceil(60 sqrt(2 × 0.65 / 9.81))
 }
 
-const A &MaterialScene::library() {return catalog().scene;}
+const M::Catalogue &MaterialScene::library() {return catalog().scene;}
+M::Geometry MaterialScene::acquire(unsigned index) {
+    auto &c=catalog();
+    std::lock_guard guard(c.lock);
+    auto &file=c.scene.definitions.at(index).file;
+    if(auto it=c.loaded.find(index);it!=c.loaded.end())
+        if(auto held=it->second.lock())return held;
+    std::erase_if(c.loaded,[](auto &entry){return entry.second.expired();});
+    auto asset=readAsset(file);
+    auto hash=c.beforeAsset[index];
+    for(auto b:asset)hash=(hash^uint8_t(b))*1099511628211ull;
+    expect(hash==c.revisions[index],"Definition changed after admission "+file);
+    auto object=std::make_shared<const authored::Object>(authored::decode(asset));
+    c.loaded[index]=object;
+    return object;
+}
+unsigned MaterialScene::resident(){
+    auto &c=catalog();
+    std::lock_guard guard(c.lock);
+    return unsigned(std::ranges::count_if(c.loaded,[](auto &p){return !p.second.expired();}));
+}
+void MaterialScene::checkWorkingSet(const View &view){
+    unsigned chunks=0;
+    for(auto it=view.items.begin();it!=view.items.end();++it){
+        unsigned id=it->pose.definition;
+        if(std::none_of(view.items.begin(),it,[&](auto &p){return p.pose.definition==id;}))
+            chunks+=library().definitions.at(id).chunks;
+        expect(chunks<=workingChunks,"Selection exceeds 4096 distinct geometry chunks");
+    }
+}
 M::Id MaterialScene::fingerprint() {return library().revision;}
 Material MaterialScene::binding(unsigned d,unsigned palette) {return catalog().recipes.at(d).bindings.at(palette);}
 double MaterialScene::density(Material m) {return densities.at(unsigned(m));}
@@ -193,12 +235,12 @@ M::Plan MaterialScene::readPlan(const Path &path) {
     std::string name;
     expect(in>>name>>count && name=="WORKSHOP1" && count<=capacity,"Invalid workshop header");
     Plan sites(count);
-    auto &defs=library().definitions;
+    auto &defs=library().byFile;
     for(auto &p:sites) {
         expect(bool(in>>p.id>>name>>p.x>>p.z>>p.yaw),"Malformed workshop placement");
-        auto it=std::ranges::find(defs,name,&A::Definition::file);
+        auto it=defs.find(name);
         expect(it!=defs.end(),"Unknown workshop definition "+name);
-        p.definition=unsigned(it-defs.begin());
+        p.definition=it->second;
     }
     in>>std::ws;
     expect(in.eof(),"Unexpected workshop data");
@@ -216,8 +258,11 @@ void MaterialScene::savePlan(const Path &path,const Plan &sites) {
 }
 void MaterialScene::validate(const Plan &sites) {
     expect(!sites.empty() && sites.size()<=capacity,"Use 1 to 6 workshop pieces");
+    View selected;
     for(unsigned i=0;i<sites.size();++i) {
-        auto b=instance(sites[i]).bounds;
+        auto &item=selected.items.emplace_back();
+        item.pose=instance(sites[i]);
+        auto b=item.pose.bounds;
         for(unsigned j=0;j<i;++j) {
             expect(sites[j].id!=sites[i].id,"Duplicate workshop identity");
             auto a=instance(sites[j]).bounds;
@@ -225,6 +270,7 @@ void MaterialScene::validate(const Plan &sites) {
             expect(a.hi.z+.02<=b.lo.z || a.lo.z>=b.hi.z+.02,"Overlap in workshop access lane");
         }
     }
+    checkWorkingSet(selected);
 }
 MaterialScene::MaterialScene(const Plan &sites) {
     validate(sites);
@@ -232,6 +278,7 @@ MaterialScene::MaterialScene(const Plan &sites) {
     for(auto &p:sites) {
         auto &r=catalog().recipes.at(p.definition);
         auto &owner=owners.emplace_back();
+        owner.cells=acquire(p.definition);
         owner.item.pose=instance(p);
         owner.item.kg=r.initial.kg();
         owner.remaining=r.initial;
@@ -253,7 +300,7 @@ bool MaterialScene::blocks(Vec from,Vec to) const {
         auto &item=o.item;
         if((item.supported && intersects(support(item),eye,unit,reach)) ||
            (airborne(item) && intersects(column(item),eye,unit,reach)))return true;
-        if(A::probe(item.pose,library().definitions[item.pose.definition].object,item.cuts,eye,unit,reach))return true;
+        if(A::probe(item.pose,*o.cells,item.cuts,eye,unit,reach))return true;
     }
     return false;
 }
@@ -265,8 +312,8 @@ std::optional<A::Hit> MaterialScene::target(const View &v,const Walker &w) {
     for(auto &item:v.items)if(item.supported)intersects(support(item),eye,d,reach);
     std::optional<A::Hit> hit;
     for(auto &item:v.items) {
-        auto &def=library().definitions.at(item.pose.definition);
-        if(auto h=A::probe(item.pose,def.object,item.cuts,eye,d,reach)) {
+        auto object=acquire(item.pose.definition);
+        if(auto h=A::probe(item.pose,*object,item.cuts,eye,d,reach)) {
             if(!hit || h->distance<reach || (h->distance==reach && h->id<hit->id)) {
                 hit=h;reach=h->distance;
             }
@@ -302,11 +349,12 @@ Walker MaterialScene::approach(unsigned index) const {
     if(auto h=target(v,w);h && h->id==p.id)return w;
     // A deep hole can uncover the old aim point. Keep a fresh approach
     // useful even on a narrow, partly cut piece.
-    for(auto &[chunk,block]:d.object.chunks)for(int i=0;i<4096;++i)if(block[i]) {
+    auto &object=*owners.at(index).cells;
+    for(auto &[chunk,block]:object.chunks)for(int i=0;i<4096;++i)if(block[i]) {
         mvx::Key k{chunk[0]*16+i%16,chunk[1]*16+i/16%16,chunk[2]*16+i/256};
         if(std::ranges::find(item.cuts,region(k))!=item.cuts.end())continue;
         auto point=Vec{k[0]+.5,k[1]+.5,k[2]+.5}+A::cellInterior(block[i]);
-        return aim(p.frame().point(point*(1./d.object.scale)));
+        return aim(p.frame().point(point*(1./object.scale)));
     }
     throw std::logic_error("empty workshop piece");
 }
@@ -318,7 +366,7 @@ bool MaterialScene::debit(Owner &o,mvx::Key key,Stock &stock) {
     for(int c:key)if(c<-256 || c>248)return false;
     auto &d=library().definitions[item.pose.definition];
     auto &map=catalog().recipes[item.pose.definition].bindings;
-    auto &obj=d.object;
+    auto &obj=*o.cells;
     auto remaining=o.remaining;
     unsigned feet=o.feet;
     double pitch=1./obj.scale;
@@ -562,14 +610,14 @@ M::View MaterialScene::readView(records::Reader &r) {
 }
 save::Bytes MaterialScene::checkpoint() const {
     records::Writer w;
-    bool minerals=false;
+    unsigned kinds=legacyKinds;
     for(auto *receipt:{&parcel,&stored})for(unsigned i=legacyKinds;i<names.size();++i)
-        minerals|=receipt->cubicMetres[i]!=0;
-    w.put(minerals?extended:magic);w.wide(fingerprint());
+        if(receipt->cubicMetres[i]!=0)kinds=std::max(kinds,i<mineralKinds?mineralKinds:unsigned(names.size()));
+    w.put(kinds==legacyKinds?magic:kinds==mineralKinds?extended:textile);w.wide(fingerprint());
     auto v=view(0);
     v.waiting=source!=0;
     writeView(w,v);
-    for(auto *receipt:{&parcel,&stored})for(unsigned i=0;i<(minerals?names.size():legacyKinds);++i)
+    for(auto *receipt:{&parcel,&stored})for(unsigned i=0;i<kinds;++i)
         w.real(receipt->cubicMetres[i]);
     records::seal(w);
     return std::move(w.data);
@@ -577,7 +625,8 @@ save::Bytes MaterialScene::checkpoint() const {
 M MaterialScene::restore(records::View bytes) {
     auto r=records::openChecked(bytes);
     auto format=r.get();
-    valid(format==magic || format==extended);
+    valid(format==magic || format==extended || format==textile);
+    unsigned kinds=format==magic?legacyKinds:format==extended?mineralKinds:unsigned(names.size());
     auto revision=r.wide();
     // An append-only catalogue preserves every previous definition index.
     // A historical save must reference only definitions covered by its pin.
@@ -593,7 +642,7 @@ M MaterialScene::restore(records::View bytes) {
     // removed region, then retain the accepted order's rounded quantities.
     for(auto *receipt:{&next.parcel,&next.stored})for(unsigned i=0;i<names.size();++i) {
         auto &amount=receipt->cubicMetres[i];
-        auto saved=format==magic && i>=legacyKinds?0.:r.real();
+        auto saved=i>=kinds?0.:r.real();
         valid(saved>=0 && std::abs(amount-saved)<=1e-13*amount);
         amount=saved;
     }

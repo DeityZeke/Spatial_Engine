@@ -1,6 +1,8 @@
 #pragma once
 #include "authored_scene.hpp"
 #include "river_workshop.hpp"
+#include <memory>
+#include <map>
 
 namespace clearing::shared {
 // One protected workshop bay. Plans grant initial material exactly once.
@@ -13,7 +15,7 @@ public:
     static constexpr double height=.65;
     static constexpr Vec origin=RiverWorkshop::origin;
     enum class Material:unsigned {timber,iron,brass,ceramic,plant,
-        granite,basalt,limestone,sandstone,slate,obsidian,marble,quartz,shale,ironOre,clay,sand,count};
+        granite,basalt,limestone,sandstone,slate,obsidian,marble,quartz,shale,ironOre,clay,sand,cloth,count};
     struct Stock {
         std::array<double,unsigned(Material::count)> cubicMetres{};
         double kg() const;
@@ -46,7 +48,26 @@ public:
         bool operator==(const View &) const=default;
     };
 
-    static const AuthoredScene &library();
+    // Registration retains the measurements and recipe only. Acquire
+    // immutable cells for the lifetime of a physical owner or display.
+    struct Entry {
+        std::string file;
+        Box local;
+        Vec focus;
+        unsigned cells,scale,chunks;
+    };
+    struct Catalogue {
+        std::vector<Entry> definitions;
+        std::map<std::string,unsigned,std::less<>> byFile;
+        Id revision{};
+    };
+    using Geometry=std::shared_ptr<const authored::Object>;
+    static const Catalogue &library();
+    static Geometry acquire(unsigned index);
+    static unsigned resident();
+    static constexpr unsigned workingChunks=4096;
+    static void checkWorkingSet(const View &);
+
     static Id fingerprint();
     static Material binding(unsigned definition,unsigned palette);
     static double density(Material);
@@ -78,6 +99,7 @@ public:
 private:
     struct Owner {
         Item item;
+        Geometry cells;
         Stock remaining;
         unsigned feet{};
     };

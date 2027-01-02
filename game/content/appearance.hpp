@@ -9,7 +9,7 @@
 namespace clearing::appearance {
 // Version 1. The family can be inferred from a standard paint slot or
 // explicitly chosen independently of the physical binding.
-constexpr unsigned families=5;
+constexpr unsigned families=6;
 constexpr unsigned planeBytes=16384,volumeBytes=32768;
 constexpr unsigned stride=planeBytes+volumeBytes;
 using Fields=std::array<uint32_t,families*stride/4>;
@@ -47,7 +47,9 @@ inline const Fields &fields() {
                 double a=f==0?52*std::sin(8*y+2*z+1.4*swirl)+36*std::sin(3*y+z+.5*std::sin(x))+.13*grit:
                          f==1?53*broad+24*std::sin(7*x-8*y+5*z+swirl)+.29*grit:
                          f==2?27*broad+.16*grit:
-                         f==3?21*std::sin(12*y+z)+.15*grit:36*broad+17*std::sin(5*x+3*z)+.12*grit;
+                         f==3?21*std::sin(12*y+z)+.15*grit:
+                         f==4?36*broad+17*std::sin(5*x+3*z)+.12*grit:
+                         56*std::cos(8*x+4*z)*std::cos(8*y+4*z)+22*std::sin(4*y-4*x)+.19*grit;
                 int v=std::clamp(int(std::round(a)),-127,127);
                 tile[i]=v;sum+=v;
             }

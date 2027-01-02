@@ -20,9 +20,10 @@ struct RoomLayout {
     static const auto &defs(){return M::library().definitions;}
     static void require(bool ok,const char *why){if(!ok)throw std::invalid_argument(why);}
     static unsigned find(const std::string &name) {
-        auto it=std::ranges::find(defs(),name,&A::Definition::file);
-        require(it!=defs().end(),"Unknown object");
-        return unsigned(it-defs().begin());
+        auto &index=M::library().byFile;
+        auto it=index.find(name);
+        require(it!=index.end(),"Unknown object");
+        return it->second;
     }
     M::View project() const {
         M::View view;
@@ -51,9 +52,10 @@ struct RoomLayout {
                 // Stay inside the clear top, away from chamfers and pins.
                 require(foot.x>=top.bounds.lo.x+.105 && foot.x+size.x<=top.bounds.hi.x-.105 &&
                         foot.z>=top.bounds.lo.z+.105 && foot.z+size.z<=top.bounds.hi.z-.105,"Outside clear tabletop");
+                auto surface=M::acquire(top.definition);
                 for(int i=-1;i<=1;++i)for(int j=-1;j<=1;++j) {
                     Vec eye{x+size.x*i*.49+.00001,2.,z+size.z*j*.49+.00001};
-                    auto h=A::probe(top,defs()[top.definition].object,{},eye,{0,-1,0},2.);
+                    auto h=A::probe(top,*surface,{},eye,{0,-1,0},2.);
                     require(bool(h),"No support below object");
                     double y=2.-h->distance;
                     if(i==-1 && j==-1)foot.y=y;
@@ -70,6 +72,7 @@ struct RoomLayout {
             }
             view.items.push_back(item);
         }
+        M::checkWorkingSet(view);
         return view;
     }
     void write(const A::Path &path)const {

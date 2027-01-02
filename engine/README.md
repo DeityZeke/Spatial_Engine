@@ -1,6 +1,6 @@
 # Source code
 
-[Spatial Engine 0.1.13:0](version.hpp) supplies headless services. [Game generation and terrain coupling](../game/README.md) link them into Riverlands. The [build boundary check](../tests/boundaries.cmake) rejects game or client headers in the engine. Some sections below describe integration examples that now reside in the game. See the [dependency map](../docs/Consolidation_Report.md) and [current status](../docs/Implementation_Status.md).
+[Spatial Engine 0.1.14:0](version.hpp) supplies headless services. [Game generation and terrain coupling](../game/README.md) link them into Riverlands. The [build boundary check](../tests/boundaries.cmake) rejects game or client headers in the engine. Some sections below describe integration examples that now reside in the game. See the [dependency map](../docs/Consolidation_Report.md) and [current status](../docs/Implementation_Status.md).
 
 [Cell geometry](geometry/cell_shapes.hpp) defines 25 convex templates with 24 cube rotations. [G1b](../benchmarks/results/g1b/README.md) adds four phases of a 2:2:1 plane. Surface finishing belongs to presentation. [Measured assemblies](../benchmarks/results/g1a/profiles/README.md) exercise their common planes. The graphical brushes, MVX composition and material map belong to tools and game content.
 

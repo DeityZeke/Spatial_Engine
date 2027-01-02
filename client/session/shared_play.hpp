@@ -410,7 +410,7 @@ public:
                     auto slot=inspection::materialIndex(hit->word);
                     auto kind=MaterialScene::binding(hit->definition,slot);
                     line(14,135,cream,"Target %s    Cell %d %d %d    %.3f m    %.0f kg/m3",
-                        d.object.labels.at(slot).c_str(),hit->cell[0],hit->cell[1],hit->cell[2],hit->distance,
+                        MaterialScene::acquire(hit->definition)->labels.at(slot).c_str(),hit->cell[0],hit->cell[1],hit->cell[2],hit->distance,
                         MaterialScene::density(kind));
                     if(v.source)line(14,165,cream,"Parcel from #%u    %s",v.source,
                         v.carrying?"In hand":v.waiting?"Waiting at source":"With another player");

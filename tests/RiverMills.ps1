@@ -13,6 +13,7 @@ param(
     [switch]$Crown,
     [switch]$Camera,
     [switch]$Stones,
+    [switch]$House,
     [switch]$Recall,
     [switch]$Profile
 )
@@ -20,7 +21,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
 if($Camera){$Crown=$true}
 if($Recall -and !$Orchard -and !$Branch){throw 'Use -Recall with -Orchard or -Branch'}
-if($Garden -or $Orchard -or $Branch -or $Crown -or $Stones){$Room=$true}
+if($Garden -or $Orchard -or $Branch -or $Crown -or $Stones -or $House){$Room=$true}
 if($Room -and (!$Objects -or $Mode -ne 'Studio' -or $Entry)){throw 'Use -Room with Studio objects only'}
 if($Entry -and (!$Objects -or $Mode -ne 'Studio' -or $Profile)){throw 'Use -Entry with -Mode Studio -Objects'}
 if($Profile -and $Mode -ne 'Embedded' -and !($Objects -and $Mode -eq 'Studio')){throw 'Use -Profile with Embedded or Studio objects'}
@@ -185,14 +186,15 @@ try {
             $game="$package/A_Simple_Little_World.exe"
             $path="$package/objects/materials.txt"
             $catalogue=[IO.File]::ReadAllText($path).Replace([string][char]13,'')
-            if(!$catalogue.StartsWith("MATERIALS1 63`n")){throw 'Unexpected catalogue'}
-            $catalogue=$catalogue.Replace('MATERIALS1 63','MATERIALS1 64').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
+            if(!$catalogue.StartsWith("MATERIALS1 71`n")){throw 'Unexpected catalogue'}
+            $catalogue=$catalogue.Replace('MATERIALS1 71','MATERIALS1 72').Replace('FOCUS1 5',"landing.mvx 3 17 timber 18 timber 11 brass`nFOCUS1 6`nlanding.mvx 0.5 0.23 0.50")
             [IO.File]::WriteAllText($path,$catalogue)
             [IO.File]::WriteAllText("$package/objects/finishes.plan","WORKSHOP1 1`n761 landing.mvx 3.65 -2.7 0`n")
         }
         $a=Start-MillViewer studio --studio
         Wait-MillEvent $a 'Generation 2'
-        if($Stones){. (Join-Path $PSScriptRoot 'StoneStudio.ps1')}
+        if($House){. (Join-Path $PSScriptRoot 'HouseStudio.ps1')}
+        elseif($Stones){. (Join-Path $PSScriptRoot 'StoneStudio.ps1')}
         elseif($Crown){. (Join-Path $PSScriptRoot 'CrownStudio.ps1')}
         elseif($Branch){. (Join-Path $PSScriptRoot 'BranchStudio.ps1')}
         elseif($Orchard){. (Join-Path $PSScriptRoot 'OrchardStudio.ps1')}
