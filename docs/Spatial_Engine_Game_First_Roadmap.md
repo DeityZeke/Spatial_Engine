@@ -1,5 +1,7 @@
 # Spatial Engine — Game-First Master Development Roadmap
 
+> **Campaign 01 working note · G1h 0.1.13:0.** [Review native stones, field tools and the scale studies](../benchmarks/results/g1h/README.md). Preserve the regional forest and pause botanical work. Proposed next steps are G1i furniture, tools, household goods and textiles, then G1j construction components and library organization. Revisit tools whenever the assets expose a need. Review the representative library and authoring workflow with the owner before Campaign 02 player, camera and traversal.
+
 > **Campaign 01 working note · G1g 0.1.12:0.** [Compare the prepared crowns](../benchmarks/results/g1g/README.md) with the direct cells and production from the same cameras. Review secondary wood, gaps, close-ups, controls and the serving dish. Keep the regional forest and wait for owner approval before Campaign 02.
 
 > **Campaign 01 working note · G1f 0.1.11:0.** [Review](../benchmarks/results/g1f/README.md) the bare branch, attached foliage and ordinary shelf in the [existing sample](Asset_Library.md#attached-grove). Preserve production vegetation. Await owner approval before Campaign 02.

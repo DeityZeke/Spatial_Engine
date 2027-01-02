@@ -1,0 +1,44 @@
+Verified 136 files, updated 25
+A_Simple_Little_World.exe
+inspection.spv
+mill_author.exe
+place_object.exe
+shared-bins.spv
+shared-canopy.spv
+shared.spv
+Spatial_Server.exe
+surface.comp.spv
+voxel_object.exe
+yard.comp.spv
+objects\materials.txt
+objects\crag.mvx
+objects\basalt.mvx
+objects\mossrock.mvx
+objects\redbed.mvx
+objects\flagstone.mvx
+objects\obsidian.mvx
+objects\marble.mvx
+objects\quartz.mvx
+objects\mudrock.mvx
+objects\ironore.mvx
+objects\pail.mvx
+objects\pickaxe.mvx
+objects\quarry.plan
+MVX1  843241 occupied cells, 497 chunks at 128 cells/m
+MVX1  3824 occupied cells, 12 chunks at 128 cells/m
+MVX1  1648 occupied cells, 12 chunks at 128 cells/m
+MVX1  3056 occupied cells, 8 chunks at 128 cells/m
+MVX1  62080 occupied cells, 64 chunks at 128 cells/m
+MVX1  356 occupied cells, 2 chunks at 256 cells/m
+MVX1  53918 occupied cells, 32 chunks at 128 cells/m
+MVX1  62354 occupied cells, 36 chunks at 128 cells/m
+MVX1  36344 occupied cells, 20 chunks at 128 cells/m
+MVX1  50522 occupied cells, 24 chunks at 128 cells/m
+MVX1  14549 occupied cells, 12 chunks at 128 cells/m
+MVX1  24752 occupied cells, 16 chunks at 128 cells/m
+MVX1  23612 occupied cells, 18 chunks at 128 cells/m
+MVX1  3525 occupied cells, 4 chunks at 256 cells/m
+MVX1  21799 occupied cells, 18 chunks at 128 cells/m
+MVX1  21540 occupied cells, 16 chunks at 128 cells/m
+MVX1  7112 occupied cells, 24 chunks at 128 cells/m
+MVX1  4142 occupied cells, 28 chunks at 128 cells/m

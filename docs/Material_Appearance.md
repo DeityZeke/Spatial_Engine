@@ -1,5 +1,11 @@
 # Shared material appearance
 
+## G1h stone palette
+
+[New stone](Make_Voxel_Object.md#make-a-stone) sets the shared mineral field with per-paint settings. Sedimentary paints use directional variation, granite uses stronger fine variation, marble and quartz have vein accents and obsidian has low contrast. Moss and its tips use foliage variation and bind to plant stock. Basalt defaults to columns and slate to layered plates. Painted bands and the fracture profile survive switching off detail. Physical identity follows [explicit slots](../game/gameplay/Authored_scene.md#geological-materials).
+
+In [Stone Studio](Asset_Library.md#stone-studio), the client packs the quarter turn into the low two bits of the positive display scale. A plain turn still means native size. Inverse transformation of both ray origin and direction preserves the world hit distance. The shared field samples object-local metres at the displayed size. Paint placement and cell pitch scale with the object. Scaling does not synthesize finer cuts or new strata.
+
 ## G1g branch surface
 
 [Prepared and direct views](Modular_Shared_Botanical_Geometry.md#g1g-prepared-shoots) keep the existing sculpted trunk. On the analytical secondary wood, the shared wood field gains warped longitudinal grooves in section coordinates. Pigment and shading normal vary with section radius and projected footprint. They fade toward fine twigs and distance. The pattern restarts at a section joint. Uniform and original detail comparisons bypass the extra groove pass. The prepared foliage uses a small baked palette. Use direct or the single native part for paint and finish checks.

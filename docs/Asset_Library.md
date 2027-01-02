@@ -1,5 +1,24 @@
 # Workshop library and garden
 
+## Stone Studio
+
+Open **Studio.cmd → Page Down → V → F5**. F5 returns to the previous editor. Use **H** to hide the overlay or **F2** to compare detail. [Gallery and measured limits](../benchmarks/results/g1h/README.md) · [Make a stone](Make_Voxel_Object.md#make-a-stone)
+
+| Key | What to look for |
+| --- | --- |
+| 1 | Two rows of native pieces. Compare the fractured granite, limestone with moss, veined marble, iron ore, clay-bearing shale and quartz pebble with the basalt, sandy strata, pickaxe, pail, obsidian and slate. |
+| 2 | Scattered gravel on the workshop pad. Check gaps, cast shadows and variation. |
+| 3 | A granite boulder with smaller worn neighbours in the meadow. |
+| 4 | Stepped basalt columns, fractured talus and thin beds below. |
+| 5 | A curving line of bank stones on the same meadow. This tests arrangement only. |
+| 6 | Start on a 1 mm quartz fragment. **Tab** steps through 10, 35, 120 and 400 mm, then 1.3, 3 and 6 m. These are longest dimensions. The camera reframes at every stop. |
+
+**A/D** orbits. **Tab** selects and frames, **Home** reframes, **U** isolates and **C** restores the group. **Space** switches to flight and back. Drag to look, use the wheel to move forward or back, **WASD** to fly, **Q/E** for height and arrows to turn. Ctrl slows movement and Shift speeds it up. Speed follows framing distance, down to millimetre studies.
+
+**+/−** changes the arrangement seed in views 2–5. **F7/F8** save and reopen `Studio/stones.plan`. STONES1 stores the page, seed, index, framing and isolation flags. It recreates the layout from the installed definitions and recipe. It omits flight pose and source bytes. Changes to installed models can therefore change a later view. Invalid selections and malformed records leave the previous study in place.
+
+Use the [physical plan](../game/content/objects/quarry.plan) for five native pieces in a fresh workshop. The Studio studies reuse the actual saved cells, with display transforms for scale. Scaled groups may intersect and grant no inventory, collision or terrain edits. Individual definitions still work through the ordinary catalogue. The production forest and regional geology are unchanged.
+
 ## Crown controls
 
 Save your current drafts before opening a sample. In **Studio.cmd → Page Down → V → S**, press **G** while editing plants to switch between G1f and G1g. The sample starts facing the stand. Press **Home** to frame the selected plant and **U** to isolate it. **Tab** advances through the oak, pine, birch and smaller plants. Use **R** for a 15° turn. **T** twice takes you to the outer foliage.
@@ -60,7 +79,7 @@ P changes the shared woody blade selection across the draft. The small flower an
 | / | [Serving dish](../game/content/objects/dish.mvx) | 281.3 × 85.9 × 281.3 mm | Ivory ceramic with blue foot and rim bands |
 | ] | [Tack hammer](../game/content/objects/tack.mvx) | 179.7 × 320.3 × 62.5 mm | Iron, brass, timber |
 
-The catalogue now contains 51 definitions. Use / in furniture mode for the dish. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
+The G1g catalogue contained 51 definitions. G1h brings it to 63. Use / in furniture mode for the dish. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
 
 ## G1e sample
 

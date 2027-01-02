@@ -1,5 +1,9 @@
 # Spatial Engine — Modular Shared Botanical Geometry
 
+## Botanical work paused after G1g
+
+The owner considers the foliage sufficient for the current library. [G1g](../benchmarks/results/g1g/README.md) demonstrates hierarchical composition, direct reuse of authored parts, continuous fine branches, shared foliage assemblies, species and seed variation, and a dense mature crown. Keep both experimental and production trees available. Revisit bark continuity at major junctions, rendering and preparation cost, deformation and harvesting with later consumers. No production efficiency or physical integration claim follows from the pictures.
+
 ## G1g prepared shoots
 
 [Controls](Asset_Library.md#crown-controls) · [Review](../benchmarks/results/g1g/README.md) · [Source and preparation](../game/content/branch.cpp) · [Intersection](../client/renderer/shaders/flora.glsl)

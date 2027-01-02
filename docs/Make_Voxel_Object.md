@@ -1,5 +1,17 @@
 # Make Voxel Object
 
+## Make a stone
+
+Save your draft first. **New stone** starts a new mineral palette at the current resolution. Pick a material in the first row. **Stone by mineral** chooses a starting form, or choose **Fractured**, **Weathered**, **Layered**, **River pebble**, **Mossy** or **Column**. The lower palette row supplies accents and two moss paints.
+
+Try granite at 128 cells/m, size **54 × 39 × 46**, corner **0,0,0**, seed **893**, **8** sides, **34** bevel, **82** rough, **85** split, **0** sand. Choose **Preview**, change the seed to compare, then **Apply XYZ**. Switch to **Box** to paint or erase. Undo, inspect the silhouette and save as MVX. Reopening restores editable cells, appearance and finishing. Keep a separate note of generation settings for another variant. [All twelve recipes](../tests/StoneMaker.ps1) · [See the results](Asset_Library.md#stone-studio)
+
+- X/Y/Z control proportions. Use at least 8 × 5 × 8, at most 256 per axis and 131,072 cells in the enclosing box. Keep within the editing region and clear of existing cells.
+- **Sides** sets 4–16 supporting planes. **Rock seed** selects 1–65535 and controls orientation, lean, break direction and variation. The percentages run from 0 to 100. **Bevel** shapes shoulders, toe and exposed beds. **Rough** varies the perimeter and surface. **Split** deepens a directional break. Responses depend on the form.
+- **Sand** sets how far up the exposed radial wall to finish. Give X and Z the same size. Unequal sides retain hard facets. Finishing changes shading alone. Use the existing selection tools for further local cuts and sanding.
+
+The generator samples a bounded field and fits native cut planes. It keeps the connected region around the deepest cell, using shared face samples to discard unsupported fragments. A very narrow valid connection may also be lost. Inspect fine features after applying. The older seeded cutting tool remains available.
+
 **G1g workflow** · [Edit the crown](Asset_Library.md#crown-controls) after placing the native blade. Use W to check the grouped approximation against your actual cells and K to refresh the shelf. The [serving dish recipe](../tests/OrchardMaker.ps1) uses a hollow turned section at 128 cells/m, ivory body and four blue courses at layers 0, 5, 8 and 10. Use / in furniture mode to place the saved dish.
 
 **G1f workflow** · Open a copy of a [shelf part](Asset_Library.md#botanical-shelf) in Maker, edit the relief and paint, inspect from both sides and save. For Studio K, preserve the centred contiguous mid-plane section, X length 8–64 cells, even Z width 2–32 and Y layers 0–1. Keep each file within 65,536 bytes. Retain the base socket at X zero and the Z centre. Use [Y, P and E](Asset_Library.md#attached-grove) to inspect both the complete native part and its sampled control, then use L to see placements and F for trees. F7 saves the embedded files. K deliberately rebinds the shelf. Preserve the originals before changing the installed shelf.

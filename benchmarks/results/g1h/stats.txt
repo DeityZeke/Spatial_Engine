@@ -1,0 +1,13 @@
+crag cells 53918 clipped 4217 sanded 0 groups 1 bytes 107586 volume cells 51781.9
+basalt cells 62354 clipped 4298 sanded 0 groups 1 bytes 118634 volume cells 60209.2
+mossrock cells 36344 clipped 4110 sanded 963 groups 1 bytes 61275 volume cells 34272.6
+redbed cells 50522 clipped 5392 sanded 0 groups 1 bytes 68786 volume cells 47782.5
+flagstone cells 14549 clipped 1542 sanded 0 groups 1 bytes 18536 volume cells 13753.8
+obsidian cells 24752 clipped 2458 sanded 0 groups 1 bytes 37642 volume cells 23507.2
+marble cells 23612 clipped 2940 sanded 793 groups 1 bytes 52623 volume cells 22131.9
+quartz cells 3525 clipped 821 sanded 176 groups 1 bytes 12575 volume cells 3100.92
+mudrock cells 21799 clipped 3039 sanded 0 groups 1 bytes 35576 volume cells 20239.9
+ironore cells 21540 clipped 2648 sanded 0 groups 1 bytes 44860 volume cells 20182.9
+pail cells 7112 clipped 2996 sanded 0 groups 1 bytes 44661 volume cells 5612.67
+pickaxe cells 4142 clipped 1176 sanded 0 groups 1 bytes 23743 volume cells 3558
+granite ms 15.7777

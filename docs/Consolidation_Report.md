@@ -1,5 +1,13 @@
 # C3 implementation and qualification
 
+## G1h
+
+2 January 2027 · **0.1.13:0** · [Illustrated review and measurements](../benchmarks/results/g1h/README.md) · [Stone Studio](Asset_Library.md#stone-studio)
+
+Local implementation `801c637` adds six procedural geological forms, ten saved stones, a pail, a pickaxe and twelve material identities. Five native definitions exercise physical claims in the [quarry](../game/content/objects/quarry.plan). Studio exercises display scaling, seed variation and saved layouts from 1 mm to 6 m in the existing Riverlands sample. The production forest and regional generation stay unchanged. Measured median GPU compute spanned 5.27–11.22 ms on paused orbit views. Library p95 reached 17.15 ms.
+
+Release 260/260, engine-only 119/119, focused Debug 22/22. Preserved old MAT1 pins and tested MAT2 stock. Active catalogue 63/64. Review capacity before expanding the library again. Campaign 01 is open, with botanical junctions and optimization deferred. No C3 promotions.
+
 ## G1g
 
 1 January 2027 · **0.1.12:0** · [Illustrated comparison](../benchmarks/results/g1g/README.md) · [Studio controls](Asset_Library.md#crown-controls)

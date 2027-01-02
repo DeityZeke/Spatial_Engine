@@ -1,0 +1,49 @@
+Test project <build>/debug
+      Start  43: mill_session
+      Start  44: material_session
+      Start  16: shared_session
+      Start  17: shared_history
+ 1/22 Test  #17: shared_history ...................   Passed   42.82 sec
+      Start  30: orchard
+ 2/22 Test  #16: shared_session ...................   Passed   44.92 sec
+      Start  31: shaping
+ 3/22 Test  #44: material_session .................   Passed   48.87 sec
+      Start  26: botanical
+ 4/22 Test  #43: mill_session .....................   Passed   56.29 sec
+      Start  19: river_mill
+ 5/22 Test  #31: shaping ..........................   Passed   13.58 sec
+      Start  28: branch
+ 6/22 Test  #26: botanical ........................   Passed   11.91 sec
+      Start  32: modular_profiles
+ 7/22 Test  #19: river_mill .......................   Passed    6.11 sec
+      Start  24: organic
+ 8/22 Test  #32: modular_profiles .................   Passed    3.79 sec
+      Start  35: material_scene
+ 9/22 Test  #30: orchard ..........................   Passed   21.78 sec
+      Start  29: limb_sections
+10/22 Test  #24: organic ..........................   Passed    3.02 sec
+      Start  21: voxel_preview
+11/22 Test  #29: limb_sections ....................   Passed    2.67 sec
+      Start  25: joinery
+12/22 Test  #21: voxel_preview ....................   Passed    2.36 sec
+      Start  20: voxel_mesh
+13/22 Test  #35: material_scene ...................   Passed    3.35 sec
+      Start  27: vessels
+14/22 Test  #25: joinery ..........................   Passed    1.47 sec
+      Start  22: modular_assemblies
+15/22 Test  #27: vessels ..........................   Passed    1.11 sec
+      Start  33: voxel_components
+16/22 Test  #20: voxel_mesh .......................   Passed    1.48 sec
+      Start  34: authored_scene
+17/22 Test  #28: branch ...........................   Passed   10.76 sec
+      Start 128: waterwheel
+18/22 Test  #22: modular_assemblies ...............   Passed    0.73 sec
+      Start  23: stones
+19/22 Test #128: waterwheel .......................   Passed    0.40 sec
+20/22 Test  #33: voxel_components .................   Passed    0.83 sec
+21/22 Test  #34: authored_scene ...................   Passed    0.72 sec
+22/22 Test  #23: stones ...........................   Passed    4.83 sec
+
+100% tests passed out of 22
+
+Total Test time (real) =  74.59 sec

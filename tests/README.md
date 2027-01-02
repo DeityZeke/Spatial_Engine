@@ -1,5 +1,21 @@
 # Acceptance tests
 
+## G1h stones
+
+Use a separate Release build with the client and voxel_object. Run graphical replays one at a time. The Maker replay writes a new set of drafts. Preserve reviewed originals.
+
+```powershell
+$designs='crag,basalt,mossrock,redbed,flagstone,obsidian,marble,quartz,mudrock,ironore,pail,pickaxe'
+.\tests\MakerDesktop.ps1 -Build $b -Design $designs -Destination "$b/stone-drafts"
+& "$b/voxel_preview_tests.exe" --stones "$b/stone-drafts"
+ctest --test-dir $b -R '^(stones|material_scene|shared_history)$' --output-on-failure
+.\tests\WorkshopLibrary.ps1 -Build $b
+.\tests\RiverMills.ps1 -Build $b -Mode Studio -Objects -Stones
+.\tests\RiverMills.ps1 -Build $b -Mode Studio -Objects -Stones -Profile
+```
+
+[Stone controls](stones.inl) check six families at paired parameter extremes, occupied volumes, face connectivity, finish separation, replay, rejected edits and a regenerated granite against saved cells. [History](shared_history.cpp) includes the 440-byte MAT1 record from a pre-G1h embedded workshop run, starting 36 bytes into its v6 save. [Studio](StoneStudio.ps1) exercises the six displays, all individual pieces and sizes, F7/F8, flight and return. [Results](../benchmarks/results/g1h/README.md)
+
 ## Garden camera
 
 Run `.\tests\RiverMills.ps1 -Build $build -Mode Studio -Objects -Camera` with the desktop available. [Replay](GardenCamera.ps1) checks the initial stand, controls panel, mouse drag, wheel, flight, framing, three selections and return to editing. It compares captured pixels for pose retention and Home recovery and checks that the saved garden bytes survive navigation unchanged.

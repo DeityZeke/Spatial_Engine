@@ -1,8 +1,25 @@
 # Place and inspect authored MVX objects
 
+## Geological materials
+
+The [quarry plan](../content/objects/quarry.plan) places five unscaled assets on the existing supports. Like other native placements, cuts debit measured occupied volume. [Stone Studio](../../docs/Asset_Library.md#stone-studio) uses a separate local display and never issues physical claims. Geological definitions use these game densities in kg/m³. They are starting values for authored stock. Weathering, strength, fracture mechanics, loose grains and distribution remain open.
+
+| Material key | Density | Material key | Density |
+| --- | ---: | --- | ---: |
+| granite | 2700 | basalt | 2950 |
+| limestone | 2450 | sandstone | 2250 |
+| slate | 2750 | obsidian | 2400 |
+| marble | 2680 | quartz | 2650 |
+| shale | 2480 | iron_ore | 4100 |
+| clay | 1850 | sand | 1580 |
+
+In [materials.txt](../content/objects/materials.txt), two accent paints can bind to the same stock. Moss uses plant, a stripe in redbed uses sand and a seam in mudrock uses clay. Pail and pickaxe use existing timber, iron and brass. Reordering a registered file breaks earlier pins.
+
+The catalogue pin retains the first five material codes and reserves 5 for unused slots. New material codes start at 6 in the pin. When either the carried or delivered receipt contains a new material, MAT2 writes both 17-element volume vectors in enum order. Otherwise MAT1 retains five entries per vector. The reader validates both formats against reconstructed removals, requiring omitted amounts to be zero. A new installation can read the [previous MAT1 record](../../tests/fixtures/shared/g1g.mat). Previous builds cannot open MAT2 or a new catalogue pin. The outer session and network versions stay unchanged. Peers must match catalogues.
+
 ## Room Studio
 
-**S** opens the [attached grove](../../docs/Asset_Library.md#attached-grove) with a [shelf, bottle and hammer](../content/objects/canopy.plan). Use I, left bracket and right bracket in furniture mode to place them. The 16-piece room limit and ordinary live capacity are unchanged. The catalogue now has 51 entries including the [dish](../content/objects/dish.mvx) on /. A [private acceptance check](../../tests/WorkshopLibrary.ps1) adds a 52nd and rejects a missing binding.
+**S** opens the [attached grove](../../docs/Asset_Library.md#attached-grove) with a [shelf, bottle and hammer](../content/objects/canopy.plan). Use I, left bracket and right bracket in furniture mode to place them. The 16-piece room limit and ordinary live capacity are unchanged. The catalogue now has 63 entries including the [dish](../content/objects/dish.mvx) on /. A [private acceptance check](../../tests/WorkshopLibrary.ps1) adds a 64th and rejects a missing binding.
 
 **P** opens the [G1e orchard](../../docs/Asset_Library.md#orchard-additions) in furniture mode. The [pottery layout](../content/objects/pottery.plan) has 16 independent placements. **Z/X** select precise and hand-shaped jars, **M** sets a bench and **U** a cultivator. Plant mode uses those keys for size, comparison and isolation. **B** switches modes. Save each draft before loading a sample.
 
@@ -51,7 +68,7 @@ A cut removes occupied whole cells in one aligned 8 × 8 × 8 region of definiti
 
 The retractable plinth starts 0.65 m above the pad. The [upright plane contact solver](../../engine/simulation/motion/rigid_body.cpp) uses a box with the remaining mass and occupied base height for vertical motion only. The guide prevents rotation and horizontal travel. Inelastic contact settles after 22 active 60 Hz steps. It accounts for impact loss separately from material. No further solver steps run at rest. This case assumes the remaining piece stays together, including after a cut changes its connectivity. It does not solve tipping, fracture, strength or arbitrary support.
 
-SRV1 v6 stores a MAT1 record with the material catalog fingerprint, admitted transforms, per-instance removal regions, release order, active steps, mass, impact loss, pending source and inventory. Restoration checks the actual removed quantities and replays the bounded fall before accepting the replacement. The installed draft supplies new worlds only. Earlier saves lack these grants and keep their original inventories. For MAT1, an earlier fingerprint must match a complete ordered prefix of the installed catalogue and include every referenced index. Filename, native bytes, slot binding and density participate. Wire 9 still checks both full catalogues. [Additional definition check](../../tests/WorkshopLibrary.ps1) · [Older checkpoint](../../tests/shared_history.cpp). A nearby observer receives poses and removal keys and uses its matching local native definitions.
+SRV1 v6 stores a MAT1 or MAT2 record with the material catalog fingerprint, admitted transforms, per-instance removal regions, release order, active steps, mass, impact loss, pending source and inventory. Restoration checks the actual removed quantities and replays the bounded fall before accepting the replacement. The installed draft supplies new worlds only. Earlier saves lack these grants and keep their original inventories. For either format, an earlier fingerprint must match a complete ordered prefix of the installed catalogue and include every referenced index. Filename, native bytes, slot binding and density participate. Wire 9 still checks both full catalogues. [Additional definition check](../../tests/WorkshopLibrary.ps1) · [Older checkpoint](../../tests/shared_history.cpp). A nearby observer receives poses and removal keys and uses its matching local native definitions.
 
 See the [material tests](../../tests/material_scene.cpp), [participant tests](../../tests/material_session.cpp) and [timing evidence](../../benchmarks/results/c3i/scene/README.md).
 

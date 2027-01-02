@@ -1,5 +1,7 @@
 # Capability progress
 
+2 January 2027 · **0.1.13:0** · [G1h](../benchmarks/results/g1h/README.md) adds six Maker stone brushes, ten specimens, twelve geological materials, a pail and a pickaxe. [Stone Studio](Asset_Library.md#stone-studio) demonstrates reusable arrangements and sizes in Riverlands. Campaign 01 stays open for owner review.
+
 2 January 2027 · **0.1.12:1** · [Garden camera](Asset_Library.md#garden-camera) opens the attached sample facing the trees. Free flight, framing, a compact overlay and editing from the current view are available in Studio. [Camera replay](../tests/GardenCamera.ps1) checks pose and draft preservation.
 
 1 January 2027 · **0.1.12:0** · [G1g](../benchmarks/results/g1g/README.md) adds seven Studio crown controls, a direct and prepared comparison, compatible bent segments and the serving dish. Awaiting visual review in Campaign 01.

@@ -1,5 +1,16 @@
 # Spatial Engine handoff
 
+## 2027-01-02 · G1h
+
+**0.1.13:0** · `c3/consolidation` from `dba1722`, implementation `801c637`, local only. [Images, evidence and limits](../benchmarks/results/g1h/README.md) · [Studio controls](../docs/Asset_Library.md#stone-studio) · [Maker recipe](../docs/Make_Voxel_Object.md#make-a-stone)
+
+- The owner considers the trees sufficient for now. Preserve the regional pack and G1g experimental grove. Revisit major fork bark transitions, preparation, rendering cost, harvesting and deformation later. Keep the free camera.
+- Open **Studio.cmd → Page Down → V → F5**. **1–6** switch between the library, gravel, boulders, outcrop, bank and size tour. **Tab** walks the selection, **Home** frames, **U** isolates, **Space** flies, **F5** returns. **+/−** changes arrangement seeds. **F7/F8** write and read STONES1 in Studio/stones.plan. These displays reference installed models. There is no scaled physics or regional generation.
+- **MakeVoxelObject.cmd → New stone**. Select a top-row mineral and form. All ten stones plus pickaxe and pail were created in Maker. Preserve [recipes](../tests/StoneMaker.ps1). For disconnected fragments check 2:2:1 plane mapping and the conservative shared-face mask against the independent 8 × 8 probe.
+- Physical library now 63 of 64 definitions. Preserve the older granite.mvx and slate.mvx ceramic controls. Use crag.mvx and flagstone.mvx for actual granite and slate. [MAT2](../game/gameplay/Authored_scene.md#geological-materials) extends receipts only for the new materials. Keep the old unused code in catalogue pins. Use quarry.plan as an explicit fresh test. Avoid changing active world supply.
+- Full snapshot, 260 Release, 22 focused Debug, 119 headless, private 64th slot and desktop regressions passed. Active build-unified refreshed and 136 files verified. External build directory still named build-g1g. First library pass p95 GPU 17.15 ms. No live tick or resident VRAM claim.
+- Next consider catalogue capacity before G1i household goods, furniture, tools and folded textiles. G1j can focus on construction and library organization. Seek owner review before leaving Campaign 01 for Campaign 02 traversal. C3 remains at 44/232 bounded ordinary paths and zero full historical qualifications.
+
 ## 2027-01-02 · G1g camera patch
 
 **0.1.12:1** · The owner could not see the trees with a fixed orbit. **Studio.cmd → Page Down → V → S** opens facing the stand with a compact overlay. **G** switches to G1g. **Home** frames the selection, **U** isolates it, **Tab** advances. [Space, mouse and flight controls](../docs/Asset_Library.md#garden-camera) are local to plant editing. Press Space again to edit from the current angle, C to return to presets or F1 for full tools. Camera pose is transient and can pass through geometry.
