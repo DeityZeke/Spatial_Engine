@@ -138,7 +138,7 @@ void admission() {
     check(workshop.visible && !parts.empty());
     for(auto layout:{plan,stoves(),M::readPlan(Bay::folder()/"compare.plan"),M::readPlan(Bay::folder()/"forms.plan"),
                      M::readPlan(Bay::folder()/"finishes.plan"),M::readPlan(Bay::folder()/"shaping.plan"),
-                     M::readPlan(Bay::folder()/"furniture.plan"),M::readPlan(Bay::folder()/"patio.plan")}) {
+                     M::readPlan(Bay::folder()/"quarry.plan"),M::readPlan(Bay::folder()/"furniture.plan"),M::readPlan(Bay::folder()/"patio.plan")}) {
         M pieces(layout);
         for(unsigned k=0;k<layout.size();++k) {
             auto view=pieces.view(1);
@@ -383,6 +383,26 @@ int main(int argc,char **argv) try {
     cycle(M::defaults());
     cycle(M::readPlan(Bay::folder()/"c3i.plan"));
     cycle(stoves());
+    auto quarry=M::readPlan(Bay::folder()/"quarry.plan");
+    M pieces(quarry);
+    check(pieces.checkpoint().at(3)=='1');
+    for(unsigned i=0;i<quarry.size();++i){
+        auto before=pieces.remaining(i);
+        auto eye=pieces.approach(i);
+        check(pieces.cut(1,eye,quarry[i].id));
+        check(pieces.outstanding().kg()>0);
+        for(unsigned j=0;j<before.cubicMetres.size();++j)
+            close(before.cubicMetres[j],pieces.remaining(i).cubicMetres[j]+pieces.outstanding().cubicMetres[j]);
+        unchanged(pieces);
+        check(pieces.deliver(1,yard()));
+        unchanged(pieces);
+    }
+    check(pieces.checkpoint().at(3)=='2');
+    auto damaged=pieces.checkpoint();
+    damaged.resize(damaged.size()-1);
+    rejects([&]{M::restore(damaged);});
+    check(pieces.delivered().cubicMetres[unsigned(M::Material::granite)]>0);
+    check(pieces.delivered().cubicMetres[unsigned(M::Material::basalt)]>0);
     // Apply the same physical request to each finish at the very same pose.
     // All three must hit and debit exactly the same occupied material.
     auto variants=M::readPlan(Bay::folder()/"finishes.plan");

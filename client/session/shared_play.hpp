@@ -110,10 +110,11 @@ public:
         auto wick=room.wick();
         float t=wick.y>0?float(.001*(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count()%600000)):0;
-        auto &draft=room.active?room.image:client.frame->objects;
+        bool rocks=room.active && room.stones.active;
+        auto &draft=rocks?room.stones.scene:room.active?room.image:client.frame->objects;
         auto &plants=room.garden;
-        unsigned floraMode=0;
-        if(creative && room.active && plants.visible()){
+        unsigned floraMode=rocks?512:0;
+        if(creative && room.active && !rocks && plants.visible()){
             if(plants.dirty){
                 preview::Vulkan::Write write{fieldStart()-botany::capacity,plants.words()};
                 auto t0=std::chrono::steady_clock::now();
@@ -131,7 +132,7 @@ public:
             floraMode=plants.crowns().empty()?32:plants.outline?224:96;
             if(plants.mature())floraMode|=256u;
         }
-        scene.upload(renderer,draft,detail+floraMode+(room.active && room.ground?16u:0u),room.dusk(),wick,t);
+        scene.upload(renderer,draft,detail+floraMode+(room.active && room.ground?16u:0u),room.dusk(),wick,t,rocks?&room.stones.scales:nullptr);
         return scene.project(client.frame->workshop,draft);
     }
     bool editing() const {return studio.active() || objectStudio.active();}

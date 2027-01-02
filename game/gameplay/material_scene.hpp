@@ -12,7 +12,8 @@ public:
     static constexpr unsigned capacity=6,maxCuts=8;
     static constexpr double height=.65;
     static constexpr Vec origin=RiverWorkshop::origin;
-    enum class Material:unsigned {timber,iron,brass,ceramic,plant,count};
+    enum class Material:unsigned {timber,iron,brass,ceramic,plant,
+        granite,basalt,limestone,sandstone,slate,obsidian,marble,quartz,shale,ironOre,clay,sand,count};
     struct Stock {
         std::array<double,unsigned(Material::count)> cubicMetres{};
         double kg() const;

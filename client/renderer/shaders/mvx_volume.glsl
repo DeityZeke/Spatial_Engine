@@ -142,7 +142,7 @@ void surface(inout Hit hit,vec3 n,vec3 p,ivec3 cell,ivec3 dims,uint palette,uint
         else hit.albedo=mix(hit.albedo,vec3(.34),.48);
     }
 }
-bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
+bool scaledVolume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit,float factor){
     uint id=descriptor(pose), palette=address(pose);
     ivec3 dims=triple(id+4);
     float scale=float(data[mvxOffset+id+3]);
@@ -225,8 +225,8 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
 #ifdef SHARED_SURVEY
                 hit.geometric=n;
                 if((detail&15u)>=3u)
-                    hit.albedo*=modulation(detail,material,(p+vec3(triple(id)))/scale,
-                                        hit.t*.0008/max(.12,abs(dot(n,d))));
+                    hit.albedo*=modulation(detail,material,(p+vec3(triple(id)))*(factor/scale),
+                                        hit.t*.0008/max(.12,abs(dot(n,d)*factor)));
                 if(finishId!=0u)
                     hit.normal=finishedNormal(data[mvxOffset+palette+32u+finishId],p+vec3(triple(id)),n);
 #endif
@@ -240,6 +240,9 @@ bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
         t=next;
     }
     return false;
+}
+bool volume(vec3 origin,vec3 d,vec4 pose,bool shadow,inout Hit hit){
+    return scaledVolume(origin,d,pose,shadow,hit,1.);
 }
 vec3 safeDirection(vec3 d){
     return mix(d,vec3(1e-7),lessThan(abs(d),vec3(1e-7)));

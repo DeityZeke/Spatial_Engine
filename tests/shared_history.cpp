@@ -8,6 +8,15 @@ int main(int argc,char **argv) try {
     namespace fs=std::filesystem;
     using spatial::save::read;
     if(argc!=2)return 1;
+    // Actual G1g embedded session, 51 definitions. Preserve its claims
+    // when re-saving under the extended physical catalogue.
+    auto materials=MaterialScene::restore(read(fs::path(argv[1])/"g1g.mat"));
+    auto upgraded=materials.checkpoint();
+    auto previous=materials.view(1);
+    if(previous.items.size()!=4 || previous.items[0].cuts.empty() || previous.storedKg<=0 ||
+       upgraded.at(3)!='1' || MaterialScene::restore(upgraded).view(1)!=previous)
+        throw std::runtime_error("G1g workshop migration");
+    std::cout<<"G1g MAT1 preserved edited workshop and delivered mass "<<previous.storedKg<<" kg\n";
     // Copies of four original, independently created pre-C3 QA checkpoints.
     // Save only to disposable storage. A direct re-save must preserve the
     // complete original v1 envelope and its embedded SRVB checkpoint.

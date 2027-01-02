@@ -195,7 +195,7 @@ public:
     }
     unsigned fieldStart() const {return objectTable-unsigned(std::tuple_size_v<appearance::Fields>);}
     void upload(preview::Vulkan &renderer,const std::optional<MaterialScene::View> &view,
-                unsigned detail,bool dusk,Vec wick={},float flameTime=0) {
+                unsigned detail,bool dusk,Vec wick={},float flameTime=0,const std::vector<float> *scales=nullptr) {
         Packet next{};
         if(view) {
             next[0]=unsigned(view->items.size());
@@ -205,7 +205,9 @@ public:
                 unsigned k=start;
                 next.at(k++)=offsets.at(p.definition);
                 for(int j=0;j<3;++j)next.at(k++)=std::bit_cast<unsigned>(float(p.origin[j]));
-                next.at(k++)=p.yaw;
+                // Studio only. Four yaw values fit in the low mantissa bits.
+                auto scale=scales?std::bit_cast<unsigned>(scales->at((start-1)/stride))&~3u:0u;
+                next.at(k++)=p.yaw|scale;
                 next.at(k++)=look(MaterialScene::library().definitions.at(p.definition).object);
                 next.at(k++)=unsigned(item.cuts.size());
                 for(auto &cut:item.cuts)for(int v:cut)next.at(k++)=unsigned(v);

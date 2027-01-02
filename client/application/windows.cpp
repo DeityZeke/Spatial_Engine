@@ -2459,8 +2459,8 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         SetCapture(win);
         return 0;
     case WM_MOUSEWHEEL:
-        if(game->session && game->session->room.active && game->session->room.garden.active){
-            game->session->room.garden.pointer(*game->terrain,0,0,double(GET_WHEEL_DELTA_WPARAM(w))/WHEEL_DELTA);
+        if(game->session && game->session->room.inspecting()){
+            game->session->room.pointer(*game->terrain,0,0,double(GET_WHEEL_DELTA_WPARAM(w))/WHEEL_DELTA);
             return 0;
         }
         break;
@@ -2471,8 +2471,8 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             double yaw=(p.x-game->last.x)*game->mouseScale;
             double pitch=(game->last.y-p.y)*game->mouseScale;
-            if(game->session && game->session->room.active && game->session->room.garden.active)
-                game->session->room.garden.pointer(*game->terrain,yaw,pitch,0);
+            if(game->session && game->session->room.inspecting())
+                game->session->room.pointer(*game->terrain,yaw,pitch,0);
             else{
                 auto &camera=game->camera();
                 camera.yaw+=yaw;
@@ -5226,7 +5226,7 @@ int runView(Application &app,Style style,int argc,char **argv) {
             sample.publish = Profiler::elapsed(updateStart);
             auto now = Clock::now();
             double elapsed=std::chrono::duration<double>(now-last).count();
-            if(g.session && g.session->room.active)g.session->room.garden.travel(g.keys,elapsed);
+            if(g.session && g.session->room.active)g.session->room.travel(g.keys,elapsed);
             credit+=elapsed;
             last = now;
             sample.mode = g.session ? (online?"remote":listen?"host":"embedded") : g.terrain ? "terrain" : g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"

@@ -22,11 +22,12 @@ bool authoredRay(vec3 o,vec3 d,bool shadow,inout Hit h) {
         cutDirectory=bay?0u:k+6u;
         mvxOffset=words[k];
         vec3 offset=uintBitsToFloat(uvec3(words[k+1u],words[k+2u],words[k+3u]));
-        uint yaw=words[k+4u],inverseYaw=(4u-yaw)&3u;
+        uint packedYaw=words[k+4u],yaw=packedYaw&3u,inverseYaw=(4u-yaw)&3u;
+        float factor=packedYaw>3u?uintBitsToFloat(packedYaw&~3u):1.;
         appearanceMode=words[k+5u];
         uint forced=words[words.length()-8]&15u;
         if(forced!=0u)appearanceMode=(appearanceMode<3u?0x11800u:appearanceMode&~15u)|forced;
-        if(volume(quarterTurn(o-offset,inverseYaw),safeDirection(quarterTurn(d,inverseYaw)),vec4(0),shadow,h)){
+        if(scaledVolume(quarterTurn(o-offset,inverseYaw)/factor,safeDirection(quarterTurn(d,inverseYaw))/factor,vec4(0),shadow,h,factor)){
             if(shadow)return true;
             h.normal=quarterTurn(h.normal,yaw);
             h.geometric=quarterTurn(h.geometric,yaw);
@@ -43,7 +44,7 @@ vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
     vec3 inv=1./safeDirection(d);
     vec3 a=(vec3(2.89,-.01,-4.71)-o)*inv,b=(vec3(4.46,2.76,-.84)-o)*inv;
     float limit=depth<0.?1e6:depth;
-    if(max(0.,largest(min(a,b)))>=min(limit,smallest(max(a,b))))return behind;
+    if((words[words.length()-8]&512u)==0u && max(0.,largest(min(a,b)))>=min(limit,smallest(max(a,b))))return behind;
     Hit h;
     h.t=limit;
     bool found=authoredRay(o,d,false,h);
@@ -73,7 +74,15 @@ vec3 objectSurface(vec3 behind,vec3 d,inout float depth) {
             }
         }
     }
-    if(!found)return behind;
+    if(!found){
+        // Let the pad and nearby ground receive the study's cast shadows.
+        if((words[words.length()-8]&512u)!=0u && depth>=0. && depth<24.){
+            Hit shade;
+            shade.t=12.;
+            if(authoredRay(o+d*depth,sun,true,shade))behind*=.72;
+        }
+        return behind;
+    }
     depth=h.t;
     vec3 n=h.normal,p=o+d*h.t+h.geometric*.00004;
     float diffuse=max(0.,dot(n,sun));

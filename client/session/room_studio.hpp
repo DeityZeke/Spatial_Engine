@@ -1,6 +1,7 @@
 #pragma once
 #include "room_layout.hpp"
 #include "garden_studio.hpp"
+#include "stone_studio.hpp"
 #include <chrono>
 
 namespace clearing::shared {
@@ -35,15 +36,26 @@ class RoomStudio {
     }
 public:
     GardenStudio garden;
+    StoneStudio stones;
+    bool inspecting()const{return active && (stones.active || garden.active);}
+    void pointer(Terrain &terrain,double yaw,double pitch,double steps){
+        if(stones.active)stones.pointer(yaw,pitch,steps);
+        else garden.pointer(terrain,yaw,pitch,steps);
+    }
+    void travel(const bool *keys,double dt){
+        if(stones.active)stones.travel(keys,dt);
+        else garden.travel(keys,dt);
+    }
     bool active{},ground{};
     std::optional<MaterialScene::View> image;
     bool dusk()const{return active && night;}
     Vec wick()const {
-        if(active && lit && image)for(auto &i:image->items)
+        if(active && !stones.active && lit && image)for(auto &i:image->items)
             if(Room::defs()[i.pose.definition].file=="wax.mvx")return i.pose.frame().point({0,37./128,0});
         return {};
     }
     Walker view(Terrain &terrain)const {
+        if(stones.active)return stones.view();
         if(garden.active)return garden.view(terrain);
         Vec focus{3.65,.54,-2.7},offset{2.27,1.01,.92};
         if(camera==1)offset={1.15,3.6,.2};
@@ -62,8 +74,8 @@ public:
         return {MaterialScene::origin+focus+offset,std::atan2(-offset.x,-offset.z),
             std::atan2(-offset.y,std::hypot(offset.x,offset.z))};
     }
-    void move(double delta){if(garden.active)garden.move(delta);else orbit+=delta;}
-    void leave(){active=false;garden.resetView();}
+    void move(double delta){if(stones.active)stones.move(delta);else if(garden.active)garden.move(delta);else orbit+=delta;}
+    void leave(){active=false;stones.active=false;garden.resetView();}
     void begin(const std::filesystem::path &folder) {
         active=true;path=folder/"porch.room";
         if(image)return;
@@ -76,6 +88,11 @@ public:
         message.clear();
         try {
             if(key=='V'){leave();garden.active=false;return;}
+            if(key==VK_F5){
+                if(stones.active)stones.active=false;else stones.start();
+                return;
+            }
+            if(stones.active){stones.key(key,path.parent_path());return;}
             if(garden.active){garden.key(key,path.parent_path(),terrain);return;}
             if(key=='B'){garden.active=true;return;}
             if(key=='G' || key=='P' || key=='S'){
@@ -156,13 +173,14 @@ public:
         } catch(const std::exception &e){message=e.what();}
     }
     void hud(auto line)const {
+        if(stones.active)return stones.hud(line,message);
         if(garden.active)return garden.hud(line);
         auto sand=RGB(255,207,143),mint=RGB(149,240,210),cream=RGB(252,248,235);
         line(14,14,mint,"ROOM STUDIO    /    %d objects    /    V Back     H Hide     C Camera    A D Orbit    K Ground %s",int(layout.props.size()),ground?"Tile":"Old");
         line(14,44,cream,"%s #%u    X %+d   Z %+d cm    %u deg    Base #%u    %s",picking()?"Edit":"New",
             picking()?layout.props[selected].id:nextId,x,z,90*angle,support,Room::defs()[brush].file.c_str());
         line(14,74,sand,"%s",message.empty()?"Home New at centre    Insert Copy to cursor    Tab Select    Delete Remove":message.c_str());
-        line(14,324,sand,"%s","S Attached grove    I Shelf    [ Bottle    ] Tack hammer    / Dish");
+        line(14,324,sand,"%s","F5 Stones    S Grove    I Shelf    [ Bottle    ] Tack hammer    / Dish");
         line(14,354,mint,"%s","P Orchard  G Garden  B Plants   Q Chair  W Crate  E Mallet  Y Caddy  Z/X Pots  M Bench  U Fork");
         line(14,384,cream,"%s","1 Table   2 Stool   3 Bowl   4 Candle   5 Mug   6 Daisy   7 Garden   8 9 Rocks   0 Vase");
         line(14,414,cream,"Arrows Move %d cm   F Step   T Table / floor   R Turn   +/- Browse   Enter Set",step);

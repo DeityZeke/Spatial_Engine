@@ -1,4 +1,4 @@
-MATERIALS1 51
+MATERIALS1 63
 stool-g1.mvx 3 17 timber 18 timber 11 brass
 mug-g1.mvx 2 19 ceramic 20 ceramic
 flower-g1.mvx 8 20 ceramic 19 ceramic 18 timber 21 plant 22 plant 23 plant 24 plant 15 plant
@@ -50,6 +50,18 @@ bottle.mvx 2 19 ceramic 20 ceramic
 shelf.mvx 3 17 timber 18 timber 11 brass
 tack.mvx 3 4 iron 11 brass 18 timber
 dish.mvx 2 19 ceramic 20 ceramic
+crag.mvx 2 1 granite 13 granite
+basalt.mvx 2 2 basalt 14 basalt
+mossrock.mvx 4 3 limestone 15 limestone 23 plant 24 plant
+redbed.mvx 3 4 sandstone 16 sandstone 12 sand
+flagstone.mvx 2 5 slate 17 slate
+obsidian.mvx 2 6 obsidian 18 obsidian
+marble.mvx 2 7 marble 19 marble
+quartz.mvx 2 8 quartz 20 quartz
+mudrock.mvx 3 9 shale 21 shale 11 clay
+ironore.mvx 2 10 iron_ore 22 iron_ore
+pail.mvx 5 4 iron 5 iron 11 brass 17 timber 18 timber
+pickaxe.mvx 4 4 iron 7 iron 11 brass 18 timber
 FOCUS1 5
 seat.mvx 0.88 0.96 0.56
 terrace.mvx 0.52 0.75 0.63

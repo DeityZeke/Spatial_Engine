@@ -109,6 +109,8 @@ void crossings() {
 #include "shaping.inl"
 #include "voxel_organic.inl"
 #include "organic.inl"
+#include "voxel_stone.inl"
+#include "stones.inl"
 #include "joinery.inl"
 #include "vessels.inl"
 void assemblyControls(const Path &folder) {
@@ -208,6 +210,7 @@ int main(int argc,char **argv) try {
     else if(argc==3 && View(argv[1])=="--assemblies")assemblyControls(argv[2]);
     else if(argc==3 && View(argv[1])=="--finish-profile")finishProfile(argv[2]);
     else if(argc==3 && (View(argv[1])=="--organic" || View(argv[1])=="--organic-profile"))organicControls(argv[2],View(argv[1])=="--organic-profile");
+    else if(argc==3 && View(argv[1])=="--stones")rockChecks(argv[2]);
     else if(argc==3 && View(argv[1])=="--vessels")vessels(argv[2]);
     else if(argc==3 && View(argv[1])=="--joinery")joinery(argv[2]);
     else if(argc==3 && View(argv[1])=="--shaping")shapingControls(argv[2]);

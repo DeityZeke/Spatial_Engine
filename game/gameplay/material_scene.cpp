@@ -11,8 +11,11 @@ using A=AuthoredScene;
 using records::valid;
 using Stock=M::Stock;
 using Material=M::Material;
-constexpr std::array<std::string_view,unsigned(Material::count)> names{"timber","iron","brass","ceramic","plant"};
-constexpr std::array<double,names.size()> densities{Timber::density,7200,8500,2350,600};
+constexpr std::array<std::string_view,unsigned(Material::count)> names{"timber","iron","brass","ceramic","plant",
+    "granite","basalt","limestone","sandstone","slate","obsidian","marble","quartz","shale","iron_ore","clay","sand"};
+constexpr std::array<double,names.size()> densities{Timber::density,7200,8500,2350,600,
+    2700,2950,2450,2250,2750,2400,2680,2650,2480,4100,1850,1580}; // game recipes, kg/m3
+constexpr unsigned legacyKinds=5,extended=0x3254414d; // MAT2
 constexpr unsigned magic=0x3154414d; // MAT1
 constexpr double gravity=9.81;
 void expect(bool ok,std::string_view why) {
@@ -80,7 +83,8 @@ struct Library {
             spec.put(unsigned(file.size()));spec.put(unsigned(asset.size()));
             for(unsigned slot=1;slot<recipe.bindings.size();++slot) {
                 auto m=recipe.bindings[slot];
-                spec.put(unsigned(m));
+                // Prefix pins reserve code 5 for an unused slot forever.
+                spec.put(m==Material::count?legacyKinds:unsigned(m)+(unsigned(m)>=legacyKinds));
                 if(m==Material::count) {
                     expect(!d.cubicMetres[slot],"Unbound slot "+std::to_string(slot)+" in "+file);
                 } else {
@@ -558,17 +562,22 @@ M::View MaterialScene::readView(records::Reader &r) {
 }
 save::Bytes MaterialScene::checkpoint() const {
     records::Writer w;
-    w.put(magic);w.wide(fingerprint());
+    bool minerals=false;
+    for(auto *receipt:{&parcel,&stored})for(unsigned i=legacyKinds;i<names.size();++i)
+        minerals|=receipt->cubicMetres[i]!=0;
+    w.put(minerals?extended:magic);w.wide(fingerprint());
     auto v=view(0);
     v.waiting=source!=0;
     writeView(w,v);
-    for(auto *receipt:{&parcel,&stored})for(double amount:receipt->cubicMetres)w.real(amount);
+    for(auto *receipt:{&parcel,&stored})for(unsigned i=0;i<(minerals?names.size():legacyKinds);++i)
+        w.real(receipt->cubicMetres[i]);
     records::seal(w);
     return std::move(w.data);
 }
 M MaterialScene::restore(records::View bytes) {
     auto r=records::openChecked(bytes);
-    valid(r.get()==magic);
+    auto format=r.get();
+    valid(format==magic || format==extended);
     auto revision=r.wide();
     // An append-only catalogue preserves every previous definition index.
     // A historical save must reference only definitions covered by its pin.
@@ -582,8 +591,9 @@ M MaterialScene::restore(records::View bytes) {
     // Deposits may arrive interleaved across pieces. Reconstructing by
     // source can change the final bits of the sum. Validate against every
     // removed region, then retain the accepted order's rounded quantities.
-    for(auto *receipt:{&next.parcel,&next.stored})for(double &amount:receipt->cubicMetres) {
-        auto saved=r.real();
+    for(auto *receipt:{&next.parcel,&next.stored})for(unsigned i=0;i<names.size();++i) {
+        auto &amount=receipt->cubicMetres[i];
+        auto saved=format==magic && i>=legacyKinds?0.:r.real();
         valid(saved>=0 && std::abs(amount-saved)<=1e-13*amount);
         amount=saved;
     }

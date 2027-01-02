@@ -146,5 +146,5 @@ switch($item){
         Set-MakerLook 1 0 28 1
         Set-PaintField 18 1 57 1
     }
-    default {throw "Unknown design $item"}
+    default {. (Join-Path $PSScriptRoot 'StoneMaker.ps1')}
 }

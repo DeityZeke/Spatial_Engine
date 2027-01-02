@@ -2,6 +2,7 @@
 #include "voxel_library.inl"
 #include "voxel_shaping.inl"
 #include "voxel_organic.inl"
+#include "voxel_stone.inl"
 struct Panel {
     ComponentShelf shelf;
     HWND operation{},corner{},plane{},depthField{},mask{};
@@ -98,7 +99,8 @@ struct Panel {
             L"Fit cylinder",L"Fit tube",L"Slope 1:1",L"Fillet XY",L"Leaf / petal",L"Bent stem",
             L"Grip arc",L"Leaf diagonal",L"Bevel disk",
             L"Modular disk",L"Modular tube",L"Modular arch",L"Modular grip",
-            L"Modular rim",L"Tapered rod",L"Faceted knob",L"Curved rod",L"Petal cup",L"Leaf ridge",L"Turn 16 sides",L"Turn 8 sides",L"Rock cuts",L"Taper stem",L"Rising leaf",L"Rosette 8"});
+            L"Modular rim",L"Tapered rod",L"Faceted knob",L"Curved rod",L"Petal cup",L"Leaf ridge",L"Turn 16 sides",L"Turn 8 sides",L"Rock cuts",L"Taper stem",L"Rising leaf",L"Rosette 8",
+            L"Stone by mineral",L"Fractured",L"Weathered",L"Layered",L"River pebble",L"Mossy",L"Column"});
         detail=combo(740,36,164,Pitch,{L"1/128 m   (7.81 mm)",L"1/256 m   (3.91 mm)"});
         vary=control(916,36,204,Variation,L"Material variation",L"BUTTON",BS_AUTOCHECKBOX);
         label(8,69,102,L"Size   X / Y / Z");
@@ -124,9 +126,16 @@ struct Panel {
         mask=control(751,135,119,73,L"Finish mask",L"BUTTON",BS_AUTOCHECKBOX);
         control(880,135,113,74,L"Select bounds");
         label(1002,135,120,L"Use Apply XYZ");
-        label(8,168,112,L"Turn  outer/inner");
+        control(8,168,112,85,L"Turn outer/inner",L"STATIC",SS_CENTERIMAGE);
         control(120,168,470,115,L"9/0 10/0 11/7 12/8 13/9 14/10 14/11 14/11",L"EDIT",ES_AUTOHSCROLL|WS_BORDER);
-        label(595,168,294,L"Y + 1 pairs   /   Wall sets the first flat run");
+        control(595,168,158,86,L"Y + 1 pairs / Wall = flat",L"STATIC",SS_CENTERIMAGE);
+        control(766,168,126,83,L"New stone");
+        constexpr const wchar_t *params[]{L"Sides",L"Bevel %",L"Rough %",L"Split %",L"Sand %"};
+        constexpr const wchar_t *values[]{L"8",L"55",L"45",L"24",L"0"};
+        for(int i=0;i<5;++i){
+            control(8+150*i,168,75,87+i,params[i],L"STATIC",SS_CENTERIMAGE);
+            control(84+150*i,168,55,118+i,values[i],L"EDIT",ES_CENTER|WS_BORDER);
+        }
         label(907,168,99,L"Rock seed");
         control(1005,168,88,116,L"7",L"EDIT",ES_CENTER|WS_BORDER);
         label(8,201,54,L"Detail");
@@ -153,6 +162,10 @@ struct Panel {
         setting=false;
     }
     void invalidate() {
+        bool stoneBrush=SendMessageW(profile,CB_GETCURSEL,0,0)>=29;
+        for(int id:{85,86,115})ShowWindow(GetDlgItem(window,id),stoneBrush?SW_HIDE:SW_SHOWNA);
+        for(int i=0;i<5;++i)for(int id:{87+i,118+i})
+            ShowWindow(GetDlgItem(window,id),stoneBrush?SW_SHOWNA:SW_HIDE);
         const int op=tool();
         const bool section=op>=0 && op!=shaping::bevel && op!=shaping::flat;
         EnableWindow(plane,section);
@@ -248,6 +261,16 @@ struct Panel {
             shaping::require(action==Add,"These shape tools create new forms. Select Box to paint or erase a region.");
             for(int i=0;i<3;++i)shaping::require(origin[i]>=-256 && origin[i]<=256-size[i],"Outside editable region.");
             if(orientation)throw std::invalid_argument("Reset rotation before shaping.");
+            if(style>=29){
+                auto param=[&](int id){
+                    BOOL ok{};
+                    auto value=GetDlgItemInt(window,id,&ok,FALSE);
+                    shaping::require(ok,"Enter whole stone parameters.");
+                    return value;
+                };
+                return stone::generate(size,origin,model,brush,
+                    {unsigned(style-29),param(116),param(118),param(119),param(120),param(121),param(122)});
+            }
             if(style==25)return shaping::weather(size,origin,model,brush,GetDlgItemInt(window,116,nullptr,FALSE));
             if(style<=24){
                 wchar_t radii[2049]{};GetDlgItemTextW(window,115,radii,2049);
@@ -324,6 +347,17 @@ struct Panel {
     }
     void command(int id) {
         message.clear();hover.reset();
+        if(id==83){
+            if(!discard())return;
+            replace(stone::blank(model.scale),{});
+            brush=1;
+            SendMessageW(profile,CB_SETCURSEL,29,0);
+            setting=true;
+            for(int j=0;j<3;++j)SetDlgItemInt(window,100+j,j==1?31:44,FALSE);
+            setting=false;preview=true;
+            message=L"Choose a mineral on the top row, then a brush. Sand uses equal X and Z.";
+            command(Preview);return;
+        }
         if(id==74) {
             if(!model.cells)return;
             Key lo{256,256,256},hi{-256,-256,-256};
@@ -575,7 +609,8 @@ struct Panel {
         int style=int(SendMessageW(profile,CB_GETCURSEL,0,0));
         std::wstring tool=shelf.active() && mode==Add?L"Object placement":style>=13?L"Modular profile":
             style>=4?L"Fitted brush":L"Stamp   "+wide(art::shapeNames[shape]);
-        if(this->tool()>=0)text(12,base+79,L"Selection = lower corner + size XYZ     /     Sand a round section or quadrant     /     Bevel uses one top XZ layer     /     Esc cancels preview",0xa2ecdb);
+        if(style>=29 && this->tool()<0)text(12,base+79,L"Stone    /    Pick mineral in first row    /    4-16 sides    /    Sand lower sides with equal X and Z    /    New stone replaces draft",0xa2ecdb);
+        else if(this->tool()>=0)text(12,base+79,L"Selection = lower corner + size XYZ     /     Sand a round section or quadrant     /     Bevel uses one top XZ layer     /     Esc cancels preview",0xa2ecdb);
         else text(12,base+79,tool+L"    /    "+wide(model.labels[brush])+(shelf.active() && mode==Add ?
             L"       Original palette unless tinted. Overlap rejects the group. Step uses world cells." :
             L"       Add fills empty cells only. Pick samples a cell. Shift paints. Ctrl erases."),0xa2ecdb);
