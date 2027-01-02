@@ -1,0 +1,17 @@
+ROOM1 16
+1 parts/trestle.mvx 0 0 0 0
+2 chair.mvx 0 -65 0 0
+3 shelf.mvx 0 65 0 0
+4 turned.mvx 0 -10 0 1
+5 wax.mvx -10 15 0 1
+6 caddy.mvx 10 15 1 1
+7 bottle.mvx -30 -120 0 0
+8 spire.mvx -35 -160 0 0
+9 crate.mvx 20 -135 0 0
+10 daisy.mvx 15 110 0 0
+11 urn.mvx -10 120 0 0
+12 mallet.mvx 40 -95 0 0
+13 tack.mvx 30 -165 0 0
+14 porcelain.mvx -30 145 0 0
+15 pinched.mvx 5 165 0 0
+16 cultivator.mvx 35 145 1 0

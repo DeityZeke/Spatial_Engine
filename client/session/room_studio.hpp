@@ -78,11 +78,11 @@ public:
             if(key=='V'){leave();garden.active=false;return;}
             if(garden.active){garden.key(key,path.parent_path());return;}
             if(key=='B'){garden.active=true;return;}
-            if(key=='G' || key=='P'){
+            if(key=='G' || key=='P' || key=='S'){
                 auto example=AuthoredScene::folder();
                 GardenStudio plants;
-                plants.open(example/(key=='G'?"leaves.plan":"orchard.plan"));
-                open(example/(key=='G'?"garden.plan":"pottery.plan"));garden=std::move(plants);garden.active=true;return;
+                plants.open(example/(key=='G'?"leaves.plan":key=='S'?"attached.plan":"orchard.plan"));
+                open(example/(key=='G'?"garden.plan":key=='S'?"canopy.plan":"pottery.plan"));garden=std::move(plants);garden.active=true;return;
             }
             if(key=='C'){camera=(camera+1)%5;orbit=0;return;}
             if(key=='K'){ground=!ground;return;}
@@ -115,10 +115,10 @@ public:
             auto draft=layout;
             auto px=x,pz=z;
             auto rot=angle,base=support,sel=selected;
-            std::string_view extra="QWEYZXMU";
-            auto custom=key<128?extra.find(char(key)):extra.npos;
+            std::string_view extra="QWEYZXMUI[]";
+            auto custom=key==VK_OEM_4?size_t(9):key==VK_OEM_6?size_t(10):key<128?extra.find(char(key)):extra.npos;
             if(custom!=extra.npos){
-                constexpr const char *file[]{"chair.mvx","crate.mvx","mallet.mvx","caddy.mvx","porcelain.mvx","pinched.mvx","bench.mvx","cultivator.mvx"};
+                constexpr const char *file[]{"chair.mvx","crate.mvx","mallet.mvx","caddy.mvx","porcelain.mvx","pinched.mvx","bench.mvx","cultivator.mvx","shelf.mvx","bottle.mvx","tack.mvx"};
                 brush=Room::find(file[custom]);
             }
             if(key>=48 && key<=57)brush=Room::find(std::string(quick[key-48])+".mvx");
@@ -161,6 +161,7 @@ public:
         line(14,44,cream,"%s #%u    X %+d   Z %+d cm    %u deg    Base #%u    %s",picking()?"Edit":"New",
             picking()?layout.props[selected].id:nextId,x,z,90*angle,support,Room::defs()[brush].file.c_str());
         line(14,74,sand,"%s",message.empty()?"Home New at centre    Insert Copy to cursor    Tab Select    Delete Remove":message.c_str());
+        line(14,324,sand,"%s","S Attached grove    I Shelf    [ Bottle    ] Tack hammer");
         line(14,354,mint,"%s","P Orchard  G Garden  B Plants   Q Chair  W Crate  E Mallet  Y Caddy  Z/X Pots  M Bench  U Fork");
         line(14,384,cream,"%s","1 Table   2 Stool   3 Bowl   4 Candle   5 Mug   6 Daisy   7 Garden   8 9 Rocks   0 Vase");
         line(14,414,cream,"Arrows Move %d cm   F Step   T Table / floor   R Turn   +/- Browse   Enter Set",step);

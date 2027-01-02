@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SpatialEngine VERSION 0.1.10 LANGUAGES CXX)
+project(SpatialEngine VERSION 0.1.11 LANGUAGES CXX)
 file(STRINGS engine/version.hpp version_line REGEX "^#define SPATIAL_ENGINE_VERSION")
 if(NOT version_line MATCHES "\"([0-9]+\\.[0-9]+\\.[0-9]+):[0-9]+\"" OR
    NOT CMAKE_MATCH_1 STREQUAL PROJECT_VERSION)
@@ -289,7 +289,7 @@ if(SPATIAL_CLEARING)
     add_library(a_simple_little_world_game ALIAS clearing)
     target_sources(clearing PRIVATE
         game/laboratories/impact_lab.cpp game/laboratories/natural_lab.cpp game/terrain/terrain.cpp
-        game/vegetation/forest.cpp game/content/sculpted.cpp)
+        game/vegetation/forest.cpp game/content/sculpted.cpp game/content/branch.cpp)
     target_sources(clearing PRIVATE game/vegetation/flora.cpp game/vegetation/ground_cover.cpp)
     target_sources(clearing PRIVATE
         game/vegetation/harvest.cpp game/presentation/log_packet.cpp game/vegetation/timber_contact.cpp)
@@ -548,6 +548,12 @@ if(SPATIAL_CLEARING)
         target_link_libraries(botanical_tests PRIVATE clearing)
         add_test(NAME botanical COMMAND botanical_tests)
         add_test(NAME vessels COMMAND voxel_preview_tests --vessels "${CMAKE_CURRENT_BINARY_DIR}/objects")
+        add_executable(branch_tests tests/branch.cpp)
+        target_link_libraries(branch_tests PRIVATE clearing)
+        add_test(NAME branch COMMAND branch_tests)
+        add_executable(limb_sections tests/limb_sections.cpp)
+        target_link_libraries(limb_sections PRIVATE clearing)
+        add_test(NAME limb_sections COMMAND limb_sections)
         add_executable(orchard_tests tests/orchard.cpp)
         target_link_libraries(orchard_tests PRIVATE clearing)
         add_test(NAME orchard COMMAND orchard_tests)

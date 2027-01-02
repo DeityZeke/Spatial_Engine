@@ -204,8 +204,9 @@ struct Prepared {
     static void put(Words &v,Vec p){v.insert(v.end(),{real(p.x),real(p.y),real(p.z)});}
     // Store native pre-order subtree escape and the range of axes in each
     // leaf. One directory entry per placement references the shared tree.
-    static Words pack(const Specimen &tree,bool bare=false) {
+    static Words pack(const Specimen &tree,bool bare=false,unsigned hidden=0,bool collars=false) {
         std::vector<Vec> starts;
+        std::vector<bool> omitted;
         std::vector<Box> boxes;
         std::vector<unsigned> refs;
         for(auto &p:tree.source){
@@ -215,10 +216,13 @@ struct Prepared {
                 "Invalid botanical frame");
             Vec a=p.parent?starts[p.parent-1]+tree.source[p.parent-1].axis*p.socket:Vec{};
             starts.push_back(a);
-            if(bare && p.role>=leaf)continue;
+            omitted.push_back(starts.size()==hidden || (p.parent && omitted[p.parent-1]));
+            if(omitted.back() || (bare && p.role>=leaf) || p.taper==-9)continue;
             refs.push_back(unsigned(starts.size()-1));
             auto b=a+p.axis;
-            double r=std::hypot(p.width,p.depth)+.00001;
+            // Negative tags carry a native blade, invisible field axis (-9)
+            // or a shared spray (-10 and below). Cover the raised ridge too.
+            double r=std::hypot(p.width,p.depth*(p.taper<0?1.5:1.))+.00001;
             boxes.push_back({{std::min(a.x,b.x)-r,std::min(a.y,b.y)-r,std::min(a.z,b.z)-r},
                              {std::max(a.x,b.x)+r,std::max(a.y,b.y)+r,std::max(a.z,b.z)+r}});
         }
@@ -231,8 +235,12 @@ struct Prepared {
         }
         for(auto k:index.slots){
             auto id=refs[k];auto &p=tree.source[id];
-            put(out,starts[id]);out.push_back(p.rgb|(unsigned(p.role)<<24));
-            put(out,unit(p.axis));out.push_back(real(length(p.axis)));
+            // Overlap inclined end caps locally without moving sockets.
+            auto w=unit(p.axis);
+            double pad=collars && p.parent && p.taper>0 && p.role<=twig?
+                std::min(.45*p.width,.08*length(p.axis)):0.;
+            put(out,starts[id]-w*pad);out.push_back(p.rgb|(unsigned(p.role)<<24));
+            put(out,w);out.push_back(real(length(p.axis)+pad*(1.+p.taper)));
             put(out,p.right);out.push_back(real(p.width));
             out.insert(out.end(),{real(p.depth),real(p.taper),id+1,p.parent});
         }

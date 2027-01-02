@@ -46,7 +46,19 @@ forest::Outline slice(const authored::Object &asset) {
 Kit::Kit(Sources data):filesData(std::move(data)){
     for(unsigned i=0;i<outline.size();++i){
         require(filesData[i].size()<=65536,"Oversized blade");
-        outline[i]=slice(authored::decode(filesData[i]));
+        auto asset=authored::decode(filesData[i]);
+        outline[i]=slice(asset);
+        auto &n=native[i];
+        asset.each([&](mvx::Key p,unsigned){
+            n.length=std::max(n.length,unsigned(p[0]+1));
+            n.height=std::max(n.height,unsigned(p[1]+1));
+            n.width=std::max(n.width,unsigned(p[2]+1));
+            ++n.cells;
+        });
+        n.display={n.length,n.width,n.height,!asset.variation?1u:asset.field?asset.field:2u};
+        n.display.insert(n.display.end(),asset.paintFields.begin(),asset.paintFields.end());
+        auto image=asset.display();
+        n.display.insert(n.display.end(),image.words.begin(),image.words.end());
     }
 }
 std::shared_ptr<Kit> Kit::load(const std::filesystem::path &parts) {
@@ -95,7 +107,7 @@ std::shared_ptr<Kit> Kit::read(std::string text,Garden &garden,unsigned &choice)
     choice=pick;return result;
 }
 Orchard::Orchard(const Garden &g,std::shared_ptr<const Kit> blades,unsigned choice,bool bare,
-                 bool reference,const Orchard &previous):kit(std::move(blades)){
+                 bool reference,const Orchard &previous,bool continuous):kit(std::move(blades)),hybrid(continuous){
     g.validate();require(kit && choice<=3,"Missing botanical parts");
     words.push_back(0);
     for(auto &outline:kit->outline)for(float span:outline.span)words.push_back(Prepared::real(span));
@@ -117,7 +129,7 @@ Orchard::Orchard(const Garden &g,std::shared_ptr<const Kit> blades,unsigned choi
         auto species=p.kind==pine?forest::pine:p.kind==birch?forest::birch:forest::oak;
         unsigned profile=choice?choice-1:p.kind==pine?2:p.kind==birch?1:0;
         unsigned seed=p.seed-(p.kind==oak?133u:132u+37*p.kind);
-        Key key{species,seed,bare};
+        Key key{species,seed,hybrid || bare};
         keys.back()=key;
         unsigned record=unsigned(first)+10*words[0]++;
         auto pos=p.position();
@@ -131,12 +143,12 @@ Orchard::Orchard(const Garden &g,std::shared_ptr<const Kit> blades,unsigned choi
         words[record+9]=p.id;
         if(!reference && !blocks.contains(key)){
             auto old=previous.trees.find(key);
-            auto model=old!=previous.trees.end()?old->second:
-                std::make_shared<forest::CrownModel>(forest::compose(species,seed,bare));
+            auto model=previous.hybrid==hybrid && old!=previous.trees.end()?old->second:
+                std::make_shared<forest::CrownModel>(forest::compose(species,seed,bare,hybrid));
             auto loc=blocks[key]=append(model->words);
             trees[key]=std::move(model);
             Bank bank{species,profile};
-            if(!bare && !patches.contains(bank)){
+            if(!hybrid && !bare && !patches.contains(bank)){
                 auto oldBank=previous.sprays.find(bank);
                 auto spraysData=previous.kit==kit && oldBank!=previous.sprays.end()?oldBank->second:
                     std::make_shared<forest::Sprays>(forest::arrange(species,kit->outline[profile]));
@@ -145,7 +157,7 @@ Orchard::Orchard(const Garden &g,std::shared_ptr<const Kit> blades,unsigned choi
             }
             // treeRay expects a relative species table. The selected
             // eight patches can precede this block for a later seed.
-            if(!bare)words[loc+forest::sprayBase]=patches.at(bank)-loc-8*species*forest::sprayStride;
+            if(!hybrid && !bare)words[loc+forest::sprayBase]=patches.at(bank)-loc-8*species*forest::sprayStride;
         }
         if(!reference)words[record+8]=blocks.at(key);
         // One coppice stool has three displaced leaders sharing the same

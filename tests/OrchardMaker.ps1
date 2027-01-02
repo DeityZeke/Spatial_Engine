@@ -76,6 +76,51 @@ switch($item){
         Set-PaintField 18 1 58 1
         Set-PaintField 11 4 15 2
     }
+    bottle {
+        New-TurnedForm '7/0 8/0 8/6 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 9/7 8/6 7/5 6/4 5/3 4/2 4/2 4/2 4/2 4/2 4/2 4/2 5/2 5/2 5/2 4/2' 9 32 2 20 24
+        foreach($j in 3,14,15,17,29){Paint-Course 9 $j 19}
+        Set-MakerLook 1 3 28 1
+    }
+    shelf {
+        Select-MakerMaterial 18
+        foreach($x in -41,35){
+            foreach($z in -14,8){Set-MakerBrush 6 79 6 $x 0 $z}
+            Set-MakerBrush 6 66 18 $x 9 -9
+            Set-MakerBrush 8 4 30 ($x-1) 78 -15
+        }
+        foreach($y in 10,40,70){
+            Select-MakerMaterial 18
+            Set-MakerBrush 70 9 3 -35 $y 10
+            Select-MakerMaterial 17
+            Set-MakerBrush 76 4 26 -38 $y -13
+            Select-MakerMaterial 11
+            foreach($x in -39,37){Set-MakerBrush 2 2 2 $x ($y+1) -15}
+        }
+        Select-MakerMaterial 17
+        Set-MakerBrush 88 4 32 -44 82 -16
+        foreach($c in 1..4){Invoke-MakerShapeOperation 1 2 $c 0 @(88,4,32) @(-44,82,-16)}
+        Set-MakerLook 1 0 46 2
+        Set-PaintField 18 1 58 1
+        Set-PaintField 11 4 15 2
+    }
+    tack {
+        Select-MakerMaterial 4
+        Set-MakerBrush 16 5 6 -8 0 -3
+        Set-MakerBrush 6 4 4 -12 1 -2
+        Select-MakerMaterial 11
+        Set-MakerBrush 3 6 6 8 0 -3
+        Select-MakerProfile 13
+        Set-MakerBrush 6 4 6 -3 5 -3
+        Select-MakerMaterial 18
+        Set-MakerBrush 4 16 4 -2 9 -2
+        Set-MakerBrush 6 14 6 -3 24 -3
+        Set-MakerBrush 8 3 8 -4 38 -4
+        Select-MakerMaterial 11
+        Set-MakerBrush 6 2 6 -3 24 -3
+        Set-MakerLook 1 0 28 1
+        Set-PaintField 18 1 57 1
+        Set-PaintField 11 4 15 2
+    }
     cultivator {
         Select-MakerMaterial 4
         Set-MakerBrush 18 3 4 -9 13 -2

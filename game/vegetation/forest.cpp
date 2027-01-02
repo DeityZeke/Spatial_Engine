@@ -35,32 +35,45 @@ struct Tree {
     std::array<Vec,11> tips{};
     unsigned quarters;
     bool legacy;
-    void limb(Vec a,Vec b,double r,double end) {limbs.push_back({a,b,r,end});}
+    // Capture sockets at the point the generator selects an axis. Ordinary
+    // production preparation does not allocate or depend on this ledger.
+    struct Link {unsigned parent;double at;bool leader;};
+    std::vector<Link> links;
+    std::vector<unsigned> buds;
+    bool trace=false;
+    unsigned limb(Vec a,Vec b,double r,double end,unsigned parent=0,double at=1.,bool trunk=false) {
+        if(trace)links.push_back({parent,at,trunk});
+        limbs.push_back({a,b,r,end});
+        return unsigned(limbs.size());
+    }
     void tuft(Vec p,Vec r,bool keep=true) {
         unsigned hue=unsigned(20+rng()*197);
+        if(trace && keep)buds.push_back(unsigned(limbs.size()));
         if(keep)leaves.push_back({p,r,hue});
     }
     // Keep whole terminal forks. Consume the same random sequence at all
     // densities so thinning one bough never moves the next bough or root.
     bool retained(int group) const {return legacy || unsigned(group%4)<quarters;}
     void plume(Vec p,double radius,double rise) {
+        auto stem=unsigned(limbs.size());
         tuft(p,{radius*.73,rise*.82,radius*.66},legacy);
         for(int j=0;j<12;++j) {
             double a=rng()*tau;
             Vec q=p+radial(a,radius*(.33+.56*rng()),rise*(rng()-.42));
             double w=radius*(.26+.31*rng());
             Vec r{w,rise*(.28+.38*rng()),w*(.6+.6*rng())};
-            if(retained(j) && !legacy)limb(p,q,.85,.43);
+            if(retained(j) && !legacy)limb(p,q,.85,.43,stem);
+            auto tip=unsigned(limbs.size());
             tuft(q,legacy?r:Vec{r.x*.85,r.y*.74,r.z*.85},retained(j));
             for(int i=0;i<3;++i) {
                 Vec bud=q+radial(a+i,w*.88,rise*(rng()-.5)*.65);
-                if(retained(j) && !legacy)limb(q,bud,.44,.28);
+                if(retained(j) && !legacy)limb(q,bud,.44,.28,tip);
                 tuft(bud,{w*.4,rise*.23,w*.4},retained(j));
             }
         }
     }
-    explicit Tree(Species kind,Crown crown=Crown::selected,unsigned variation=0):rng{123464u+101u*kind+variation},
-            quarters(unsigned(crown)),legacy(crown==Crown::legacy) {
+    explicit Tree(Species kind,Crown crown=Crown::selected,unsigned variation=0,bool record=false):rng{123464u+101u*kind+variation},
+            quarters(unsigned(crown)),legacy(crown==Crown::legacy),trace(record) {
         if(crown==Crown::selected) {
             // The ash loses the upper tiers at half density. Keep more
             // forks on the narrow redwood and flat acacia crown as well.
@@ -122,13 +135,14 @@ struct Tree {
             limb(b,foot+tips[i],radius*.49,1.2);
         }
         Vec p=foot+Vec{0,-11,0};
+        unsigned trunk=0;
         int count=evergreen?29:13;
         for(int i=0;i<count;++i) {
             double f=double(i+1)/count,g=double(i)/count;
             double lean=evergreen?1.8:kind==oak?4.:7.;
             auto q=foot+Vec{lean*(std::sin(f*5)+.45*rng()),f*tall,lean*(std::cos(f*6)-1)};
             auto girth=[&](double t){return .8+radius*(1-t*.97)*(1+.55*std::exp(-18*t));};
-            limb(p,q,girth(g),girth(f));
+            trunk=limb(p,q,girth(g),girth(f),trunk,trunk?1.:0.,true);
             p=q;
             if(evergreen) {
                 if(f<(kind==redwood?.42:kind==fir?.12:.24))continue;
@@ -137,16 +151,18 @@ struct Tree {
                     double a=(i*4+k)*2.39996+rng()*.55;
                     double r=(kind==redwood?35:kind==pine?59:52)*(.96-.84*f)*(.74+.52*rng());
                     Vec mid=p+radial(a,r*.54,-r*.22),end=p+radial(a,r,kind==pine?-r*.19:-r*.46);
-                    limb(p,mid,1.8,1.15);limb(mid,end,1.15,.63);
+                    auto arm=limb(p,mid,1.8,1.15,trunk);
+                    auto tail=limb(mid,end,1.15,.63,arm);
                     for(int j=0;j<8;++j) {
                         double fraction=.18+.81*rng(),w=(2.5+.156*r)*(1.27-.64*fraction);
                         auto base=fraction<.54?p+(mid-p)*(fraction/.54):mid+(end-mid)*((fraction-.54)/.46);
                         auto centre=(legacy?p+(end-p)*fraction:base)+radial(a+1.57,(rng()-.5)*w*1.6,-3+rng()*5);
-                        if(retained(j) && !legacy)limb(base,centre,.66,.44);
+                        if(retained(j) && !legacy)limb(base,centre,.66,.44,
+                            fraction<.54?arm:tail,fraction<.54?fraction/.54:(fraction-.54)/.46);
                         double span=legacy?w:w*.86;
                         tuft(centre,{span,span*(kind==fir?.81:.55),span},retained(j));
                         auto bud=centre+radial(a,w,rng()*5);
-                        if(retained(j) && !legacy)limb(centre,bud,.44,.29);
+                        if(retained(j) && !legacy)limb(centre,bud,.44,.29,unsigned(limbs.size()));
                         tuft(bud,{w*.46,w*.74,w*.46},retained(j));
                     }
                 }
@@ -156,10 +172,11 @@ struct Tree {
                 double lift=kind==acacia?19:kind==willow?36:kind==ash?47:33;
                 auto elbow=p+radial(a-.27,span*.45,lift*.42);
                 auto fork=elbow+radial(a+.21,span*.33,lift*.25);
-                limb(p,elbow,radius*.57,radius*.41);limb(elbow,fork,radius*.42,2.1);
+                auto arm=limb(p,elbow,radius*.57,radius*.41,trunk);
+                auto joint=limb(elbow,fork,radius*.42,2.1,arm);
                 for(int j=-1;j<=1;++j) {
                     auto b=fork+radial(a+j*.94,span*(.42+.15*rng()),lift*(.18+.33*rng()));
-                    limb(fork,b,2.1,.82);
+                    limb(fork,b,2.1,.82,joint);
                     double w=kind==birch?10:kind==ash?12:15;
                     plume(b,w,kind==acacia?6:kind==birch?16:12);
                     if(kind==willow)for(int h=0;h<7;++h) {

@@ -1,6 +1,13 @@
 // Reuse the production author, sparse field, incisions and periodic spray
 // fitter. None of this changes the regional library or mutable stand.
-CrownModel compose(Species kind,unsigned variation,bool bare) {
+std::vector<Word> trialField(const std::vector<Trial> &sections){
+    Tree tree(oak);
+    tree.leaves.clear();
+    tree.limbs.clear();
+    for(auto &s:sections)tree.limb(s.a,s.b,s.start,s.tip);
+    return Field(tree,false,true).cuts;
+}
+CrownModel compose(Species kind,unsigned variation,bool bare,bool hybrid) {
     if(kind!=oak && kind!=birch && kind!=pine)throw std::invalid_argument("Unsupported crown");
     using Clock=std::chrono::steady_clock;
     auto start=Clock::now();
@@ -10,7 +17,7 @@ CrownModel compose(Species kind,unsigned variation,bool bare) {
         start=now;return ms;
     };
     CrownModel model;
-    Tree tree(kind,Crown::selected,variation);
+    Tree tree(kind,Crown::selected,variation,hybrid);
     auto &source=model.source;
     auto &s=model.report;
     s.limbs=int(tree.limbs.size());
@@ -40,8 +47,10 @@ CrownModel compose(Species kind,unsigned variation,bool bare) {
     unsigned leader=1;
     for(unsigned i=23;i<tree.limbs.size();++i) {
         auto &l=tree.limbs[i];
-        auto [parent,at]=join(l.a,0,unsigned(source.size()));
-        bool trunk=parent==leader && l.r>0. && std::abs(l.r-source[leader-1].tip)<1.e-7;
+        auto [parent,at]=hybrid?std::pair{tree.links[i].parent-22,tree.links[i].at}:
+            join(l.a,0,unsigned(source.size()));
+        bool trunk=hybrid?tree.links[i].leader:
+            parent==leader && l.r>0. && std::abs(l.r-source[leader-1].tip)<1.e-7;
         append(l,trunk?Bough::leader:l.r<=.86?Bough::twig:Bough::limb,parent,at);
         if(trunk)leader=unsigned(source.size());
     }
@@ -54,10 +63,34 @@ CrownModel compose(Species kind,unsigned variation,bool bare) {
         append(tree.limbs[i+1],Bough::root,unsigned(source.size()),1.);
     }
     for(auto &bud:tree.leaves) {
-        auto [parent,at]=join(bud.centre,0,unsigned(s.limbs));
+        auto [parent,at]=hybrid?std::pair{tree.buds[&bud-tree.leaves.data()]-22,1.}:
+            join(bud.centre,0,unsigned(s.limbs));
         source.push_back({bud.centre,bud.centre+bud.radius,0,0,at,parent,Bough::spray});
     }
-    if(bare)tree.leaves.clear();
+    if(hybrid){
+        // Preserve the carved trunk, buttresses and substantial spreading
+        // forks. Remove every axis assigned to the continuous packet before
+        // fitting cuts or carving. The field never receives foliage here.
+        tree.limbs.resize(22);
+        for(unsigned i=0;i<unsigned(s.limbs);++i){
+            auto &b=source[i];
+            if(b.role==Bough::root){b.field=true;continue;}
+            if(b.role!=Bough::leader){
+                auto &p=source.at(b.parent-1);
+                double width=std::lerp(p.radius,p.tip,b.socket);
+                // In production even the last oak tier starts at radius
+                // 4.56 on a leader ending at 1.04. Keep the original path.
+                double limit=width*(p.role==Bough::leader?.88:1.);
+                double scale=std::min(1.,limit/b.radius);
+                b.radius*=scale;
+                b.tip=std::min(b.radius*.86,b.tip*std::sqrt(scale));
+                if(b.role==Bough::twig)b.tip*=.59;
+            }
+            b.field=b.role==Bough::leader || (b.tip>=1.92 && source[b.parent-1].field);
+            if(b.field)tree.limb(b.start,b.end,b.radius,b.tip);
+        }
+    }
+    if(bare || hybrid)tree.leaves.clear();
     model.sourceMs=split();
     auto &out=model.words;
     out.resize(sprayBase+1+types);

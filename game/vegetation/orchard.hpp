@@ -17,6 +17,7 @@ struct Bough {
     double radius,tip,socket;
     unsigned parent;
     enum Role {leader,root,limb,twig,spray} role;
+    bool field=false;
 };
 struct CrownModel {
     std::vector<Bough> source;
@@ -25,6 +26,9 @@ struct CrownModel {
     double sourceMs{},fieldMs{},packMs{},carveMs{};
     size_t fieldBytes{},reliefBytes{};
 };
+// Collect real field cuts for bounded section comparisons, without carving.
+struct Trial {Vec a,b;double start,tip;};
+std::vector<Word> trialField(const std::vector<Trial> &sections);
 struct Shoot {
     Vec socket,axis,span;
     double length,width,bow;
@@ -35,6 +39,6 @@ struct Sprays {
     std::vector<Word> words;
     unsigned pruned{};
 };
-CrownModel compose(Species kind,unsigned variation,bool bare);
+CrownModel compose(Species kind,unsigned variation,bool bare,bool hybrid=false);
 Sprays arrange(Species kind,const Outline &outline);
 }
