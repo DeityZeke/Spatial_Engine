@@ -63,7 +63,7 @@ public:
             std::atan2(-offset.y,std::hypot(offset.x,offset.z))};
     }
     void move(double delta){if(garden.active)garden.move(delta);else orbit+=delta;}
-    void leave(){active=false;}
+    void leave(){active=false;garden.resetView();}
     void begin(const std::filesystem::path &folder) {
         active=true;path=folder/"porch.room";
         if(image)return;
@@ -72,16 +72,17 @@ public:
         try {if(std::filesystem::exists(example))open(example);}
         catch(const std::exception &e){message=e.what();}
     }
-    void key(int key) {
+    void key(int key,Terrain &terrain) {
         message.clear();
         try {
             if(key=='V'){leave();garden.active=false;return;}
-            if(garden.active){garden.key(key,path.parent_path());return;}
+            if(garden.active){garden.key(key,path.parent_path(),terrain);return;}
             if(key=='B'){garden.active=true;return;}
             if(key=='G' || key=='P' || key=='S'){
                 auto example=AuthoredScene::folder();
                 GardenStudio plants;
                 plants.open(example/(key=='G'?"leaves.plan":key=='S'?"attached.plan":"orchard.plan"));
+                if(key=='S')plants.showStand();
                 open(example/(key=='G'?"garden.plan":key=='S'?"canopy.plan":"pottery.plan"));garden=std::move(plants);garden.active=true;return;
             }
             if(key=='C'){camera=(camera+1)%5;orbit=0;return;}

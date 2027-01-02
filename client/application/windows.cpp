@@ -2458,14 +2458,26 @@ LRESULT CALLBACK process(HWND win, UINT msg, WPARAM w, LPARAM l) {
         game->last = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
         SetCapture(win);
         return 0;
+    case WM_MOUSEWHEEL:
+        if(game->session && game->session->room.active && game->session->room.garden.active){
+            game->session->room.garden.pointer(*game->terrain,0,0,double(GET_WHEEL_DELTA_WPARAM(w))/WHEEL_DELTA);
+            return 0;
+        }
+        break;
     case WM_MOUSEMOVE:
         if (game->sliding && game->tending && game->world.range() && !game->inspectingGlass)
             game->rangePointer(win, l, false);
         if (game->dragging && !game->array && !game->tending) {
             POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
-            auto &camera = game->camera();
-            camera.yaw += (p.x - game->last.x) * game->mouseScale;
-            camera.pitch = std::clamp(camera.pitch - (p.y - game->last.y) * game->mouseScale, -1.48, 1.48);
+            double yaw=(p.x-game->last.x)*game->mouseScale;
+            double pitch=(game->last.y-p.y)*game->mouseScale;
+            if(game->session && game->session->room.active && game->session->room.garden.active)
+                game->session->room.garden.pointer(*game->terrain,yaw,pitch,0);
+            else{
+                auto &camera=game->camera();
+                camera.yaw+=yaw;
+                camera.pitch=std::clamp(camera.pitch+pitch,-1.48,1.48);
+            }
             game->last = p;
         }
         return 0;
@@ -5213,7 +5225,9 @@ int runView(Application &app,Style style,int argc,char **argv) {
             g.update(renderer);
             sample.publish = Profiler::elapsed(updateStart);
             auto now = Clock::now();
-            credit += std::chrono::duration<double>(now - last).count();
+            double elapsed=std::chrono::duration<double>(now-last).count();
+            if(g.session && g.session->room.active)g.session->room.garden.travel(g.keys,elapsed);
+            credit+=elapsed;
             last = now;
             sample.mode = g.session ? (online?"remote":listen?"host":"embedded") : g.terrain ? "terrain" : g.valley ? "valley" : g.impact ? "impact" : g.wheel ? "waterwheel" : g.pipeLab ? "pipe" : g.lever ? "lever" : g.sluice ? "sluice" : g.spill ? "spill" : g.traction ? "traction"
                           : g.blocks ? "blocks" : g.mill ? "mill" : g.yawLab ? "yaw" : g.peg ? (g.peg->field()?"sails":g.peg->perpendicular()?"cross":"pegs") : g.train ? "train" : g.gearLab ? (g.gearLab->solver()?"contact":"gears") : g.machine ? "mechanical" : g.site ? (g.site->trial?(g.site->experimental()?"air-experimental":g.site->adaptive()?"air-series":"air-control"):g.site->wood?"wood-fire":"draft") : g.inspection && g.inspection->yard ? "yard" : g.inspection ? "inspection"

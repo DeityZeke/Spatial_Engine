@@ -1,5 +1,9 @@
 # Acceptance tests
 
+## Garden camera
+
+Run `.\tests\RiverMills.ps1 -Build $build -Mode Studio -Objects -Camera` with the desktop available. [Replay](GardenCamera.ps1) checks the initial stand, controls panel, mouse drag, wheel, flight, framing, three selections and return to editing. It compares captured pixels for pose retention and Home recovery and checks that the saved garden bytes survive navigation unchanged.
+
 ## G1g replay
 
 Use an independent Release build with the optional Maker and installed objects. Run the desktop scripts serially. The last two runs each print a distinct evidence directory. Supply the first run's studio subdirectory for coverage.

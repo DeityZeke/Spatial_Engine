@@ -11,11 +11,13 @@ param(
     [switch]$Orchard,
     [switch]$Branch,
     [switch]$Crown,
+    [switch]$Camera,
     [switch]$Recall,
     [switch]$Profile
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'DesktopProbe.ps1')
+if($Camera){$Crown=$true}
 if($Recall -and !$Orchard -and !$Branch){throw 'Use -Recall with -Orchard or -Branch'}
 if($Garden -or $Orchard -or $Branch -or $Crown){$Room=$true}
 if($Room -and (!$Objects -or $Mode -ne 'Studio' -or $Entry)){throw 'Use -Room with Studio objects only'}

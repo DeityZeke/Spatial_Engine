@@ -5,7 +5,7 @@
 
 [Launch the game](Play.cmd) · [Play and settings](docs/Application_Lifecycle.md) · [Hosting](docs/Shared_Riverlands.md) · [World Laboratory](docs/C3_Migration.md#shared-stations) · [C3 report](docs/Consolidation_Report.md)
 
-[G1g crown controls](docs/Asset_Library.md#crown-controls) · [Images and performance](benchmarks/results/g1g/README.md) · **Studio.cmd → Page Down → V → S → G**. Press **C** for the stand, **W** for direct geometry, **E** to select a setting and **[ ]** to change it.
+[G1g crown controls](docs/Asset_Library.md#crown-controls) · [Images and performance](benchmarks/results/g1g/README.md) · **Studio.cmd → Page Down → V → S → G**. The sample opens facing the trees. **Space** toggles [free flight](docs/Asset_Library.md#garden-camera), **Home** frames the selection and **F1** shows editing controls.
 
 [G1f continuous branches](docs/Asset_Library.md#attached-grove) · [Illustrated review and measurements](benchmarks/results/g1f/README.md) · **Studio.cmd → Page Down → V → S**. Press **L** for the reference branch, **Y** for the native part and **F** for attached trees.
 
@@ -48,7 +48,7 @@ Use **F10** for [shared stations](game/laboratories/README.md), [local compariso
 
 ## 1. Project objective
 
-Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.12:0** after **0.1.11:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
+Build a headless spatial foundation and use it to make a world of interacting materials. The [project direction](docs/decisions/Initial_Project_Direction.md) sets C++20 with optional C, Windows first, Linux portability and Vulkan. [Development guidance](AGENTS.md) covers testing, asset work, reuse and the read-only sibling. [Engine version](engine/version.hpp) is **0.1.12:1** after **0.1.12:0**. A feature advances the third component and resets the tuning count. A minor fix, patch or tuning change increments the number after the colon.
 
 ## 2. Repository structure
 

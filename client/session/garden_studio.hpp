@@ -22,6 +22,18 @@ class GardenStudio {
         return orchard.trees.at(orchard.keys.at(visibleIndex())).get();
     }
     double angle{};
+    std::optional<Walker> detached;
+    bool flying{},compact{};
+    double speed()const{
+        if(mode==5)return .12;
+        if(mode==4)return .9;
+        return !garden.plants.empty() && camera>=2 && camera<=4 && chosen().kind>=botany::daisy?1.:4.;
+    }
+    void frameSelection(){
+        resetView();
+        camera=garden.plants.empty()?1:2;
+        close=0;angle=0;
+    }
     std::string message;
     botany::Prepared prepared{Garden{}};
     unsigned nextId()const {
@@ -90,10 +102,44 @@ public:
         }
         close=0;
         if(mode<3)style={};
+        resetView();
         outline=false;camera=mode>=4?2:0;angle=0;message="Reopened and prepared";
     }
-    void move(double delta){angle+=delta;}
+    void showStand(){compact=true;camera=1;close=0;angle=0;resetView();}
+    void move(double delta){
+        if(flying || !delta)return;
+        resetView();
+        angle+=delta;
+    }
+    void resetView(){detached.reset();flying=false;}
+    void fly(Terrain &terrain){
+        if(!detached)detached=view(terrain);
+        flying=true;
+    }
+    void pointer(Terrain &terrain,double yaw,double pitch,double steps){
+        if(!yaw && !pitch && !steps)return;
+        fly(terrain);
+        auto &w=*detached;
+        w.yaw+=yaw;
+        w.pitch=std::clamp(w.pitch+pitch,-1.55,1.55);
+        w.eye=w.eye+w.forward()*(steps*speed()*.12);
+    }
+    // Integrate once per presented frame. The player and the garden recipe
+    // remain untouched even while flying through a crown.
+    void travel(const bool *keys,double seconds){
+        if(!active || !flying)return;
+        auto &w=*detached;
+        double dt=std::min(seconds,.08);
+        w.yaw+=(keys[VK_RIGHT]-keys[VK_LEFT])*1.5*dt;
+        w.pitch=std::clamp(w.pitch+(keys[VK_UP]-keys[VK_DOWN])*1.5*dt,-1.55,1.55);
+        Vec right{std::cos(w.yaw),0,-std::sin(w.yaw)};
+        Vec motion=w.forward()*(keys['W']-keys['S'])+right*(keys['D']-keys['A'])+
+                   Vec{0,double(keys['E']-keys['Q']),0};
+        double rate=speed()*(keys[VK_CONTROL]?.15:keys[VK_SHIFT]?3.:1.);
+        w.eye=w.eye+motion*(dt*rate/std::max(1.,length(motion)));
+    }
     Walker view(Terrain &terrain)const {
+        if(detached)return *detached;
         Vec focus{4.7,.65,-2.75},offset{2.1,1.1,-3.9};
         if(camera==1){focus={7.9,5.2,-3.8};offset={-6.3,-3.59,-17.35};}
         if(camera==4){focus={5.05,.02,-2.77};offset={.71,.51,.35};}
@@ -145,10 +191,23 @@ public:
         return {MaterialScene::origin+focus+offset,std::atan2(-offset.x,-offset.z),
                 std::atan2(-offset.y,std::hypot(offset.x,offset.z))};
     }
-    void key(int k,const std::filesystem::path &folder) {
+    void key(int k,const std::filesystem::path &folder,Terrain &terrain) {
         try {
             message.clear();
-            if(k=='B'){active=false;return;}
+            if(k=='B'){resetView();active=false;return;}
+            if(k==VK_F1 && !flying && mode<=3){compact=!compact;return;}
+            if(k==VK_SPACE){
+                if(flying)flying=false;else fly(terrain);
+                return;
+            }
+            if(k==VK_HOME){
+                bool resume=flying;
+                frameSelection();
+                if(resume)fly(terrain);
+                return;
+            }
+            if(flying && k!='C' && k!='U' && k!='G' && k!=VK_TAB && k!=VK_F7)return;
+            if(k=='I')compact=false;
             if(k=='E' && mode==5){outline=!outline;return;}
             if(mode==3 || mode==4){
                 if(k=='E' && mature()){dial=(dial+1)%Style::dials;return;}
@@ -169,6 +228,7 @@ public:
             if(k=='L' || k=='Y' || k=='F'){
                 unsigned target=k=='L'?4:k=='Y'?5:3;
                 update(garden,index,false,target,choice,target>3 || (mode<4 && solo));
+                resetView();
                 if(target>3){camera=2;angle=0;}
                 if(target==5)outline=false;
                 if(target==4 && hidden)message="Q restores the hidden fork";
@@ -191,8 +251,8 @@ public:
                 message="Reloaded shelf parts";return;
             }
             if(k=='P'){update(garden,index,false,mode>=3?mode:1,(choice+1)%(mode>=3?6:4),solo);return;}
-            if(k=='T'){camera=2;angle=0;close=(close+1)%(mode==1 || mode==3?3u:2u);return;}
-            if(k=='C'){close=0;camera=(camera+1)%6;angle=0;return;}
+            if(k=='T'){resetView();camera=2;angle=0;close=(close+1)%(mode==1 || mode==3?3u:2u);return;}
+            if(k=='C'){resetView();close=0;camera=(camera+1)%6;angle=0;return;}
             if(k=='I'){
                 if(garden.plants.empty())return;
                 if(mode>=3){role=(role+1)%botany::roles;return;}
@@ -216,7 +276,7 @@ public:
             if(k==VK_F8 || k=='O'){
                 open(k=='O'?AuthoredScene::folder()/"leaves.plan":file);return;
             }
-            if(k=='N'){commit({},0,false);camera=0;angle=0;close=0;return;}
+            if(k=='N'){commit({},0,false);resetView();camera=0;angle=0;close=0;return;}
             if(k=='H')return;
             if(k=='J' && mode!=5){update(garden,index,!bare,mode==2?1:mode,choice,solo);return;}
             auto g=garden;
@@ -231,6 +291,11 @@ public:
                 if(k==VK_TAB){
                     unsigned next=(index+1)%unsigned(items.size());
                     if(solo)commit(garden,next,bare);else index=next;
+                    if(detached){
+                        bool resume=flying;
+                        frameSelection();
+                        if(resume)fly(terrain);
+                    }
                     return;
                 }
                 auto &p=items[sel];
@@ -256,8 +321,24 @@ public:
     void hud(auto line)const{
         auto mint=RGB(149,240,210),cream=RGB(252,248,235),sand=RGB(255,207,143);
         constexpr const char *views[]{"Porch","Stand","Selected","Detail","Bed","Forest reference"};
+        if(flying){
+            line(14,14,mint,"%s","FREE CAMERA    WASD Move    Q Down   E Up    Drag / Arrows Look    Wheel Zoom");
+            line(14,44,cream,"%s","Shift Fast    Ctrl Slow    Space Edit here    Home Frame    Tab Next    U Isolate    H Hide");
+            return;
+        }
+        if(compact && mode<=3 && !garden.plants.empty()){
+            line(14,14,mint,"%s    %s    Space Fly    Home Frame    Tab Next    U Isolate    C Camera    F1 Tools    H Hide",
+                botany::names[chosen().kind],detached?"Custom":views[camera]);
+            if(mature())line(14,484,cream,"G G1g    W %s    E Next    [ ] %s   %u    B Furniture",
+                style.prepared?"Prepared":"Direct",Style::names[dial],style.value[dial]);
+            else line(14,484,cream,"%s    F Attached    M Compare    B Furniture",
+                mode==3?"G G1f / G1g":mode==2?"Production":mode==1?"Sculpted":"G1d");
+            if(!message.empty())line(14,454,sand,"%s",message.c_str());
+            return;
+        }
+        line(14,194,cream,"%s","Space Fly    Drag Look    Wheel Zoom    Home Frame selection    F1 Tools");
         line(14,14,mint,"GARDEN  /  %s   C View    A D Orbit    B Back    H Hide    %d plants    %d definitions",
-             views[camera],int(garden.plants.size()),int(mode>=3?fine.packet.definitions:prepared.definitions));
+             detached?"Custom":views[camera],int(garden.plants.size()),int(mode>=3?fine.packet.definitions:prepared.definitions));
         if(!garden.plants.empty()){
             auto &p=chosen();
             line(14,44,cream,"#%u  %s    Seed %u    %u%%    %u deg    XYZ cm  %d  %d  %d",

@@ -1,5 +1,11 @@
 # Spatial Engine handoff
 
+## 2027-01-02 · G1g camera patch
+
+**0.1.12:1** · The owner could not see the trees with a fixed orbit. **Studio.cmd → Page Down → V → S** opens facing the stand with a compact overlay. **G** switches to G1g. **Home** frames the selection, **U** isolates it, **Tab** advances. [Space, mouse and flight controls](../docs/Asset_Library.md#garden-camera) are local to plant editing. Press Space again to edit from the current angle, C to return to presets or F1 for full tools. Camera pose is transient and can pass through geometry.
+
+[Camera replay](../tests/GardenCamera.ps1) exercised movement, mouse drag, wheel, tree switching, focus and view retention. Checked matching frames on Home and Space, unchanged recipe bytes, G1f recall, four focused Release tests and the standard snapshot check. Visually reviewed the new stand, flight and individual trees. Updated the active build-unified client. Campaign 01 stays open.
+
 ## 2027-01-01 · G1g
 
 **0.1.12:0** · `c3/consolidation` from `ce7e64c` · implementation `463056c` · [evidence and limits](../benchmarks/results/g1g/README.md) · [controls](../docs/Asset_Library.md#crown-controls). Local only. Preserve production vegetation and earlier controls. Await owner review before Campaign 02. C3 remains at 44/232 bounded ordinary paths and zero full historical qualifications.

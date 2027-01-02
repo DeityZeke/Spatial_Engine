@@ -11,8 +11,11 @@ Send-CrownKey 86
 Send-CrownKey 83
 Start-Sleep -Milliseconds 850
 Send-CrownKey 71
+if($Camera){
+    . (Join-Path $PSScriptRoot 'GardenCamera.ps1')
+    return
+}
 if($Profile){
-    Send-CrownKey 67
     foreach($label in 'prepared','direct','reference','sculpted','production','cleared'){
         if($label -eq 'direct'){Send-CrownKey 87}
         if($label -eq 'reference'){Send-CrownKey 71}
@@ -49,7 +52,6 @@ if($Profile){
     return
 }
 Save-MillView $a panel
-Send-CrownKey 67
 Show-Crown stand
 Send-CrownKey 76
 Show-Crown branch

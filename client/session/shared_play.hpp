@@ -170,7 +170,7 @@ public:
         if(k=='H'){g.show=!g.show;return;}
         if(k==VK_F12){g.capture=true;return;}
         if(k==VK_F2 && atWorkshop()){detail=(detail+1)%9;return;}
-        if(room.active){room.key(k);return;}
+        if(room.active){room.key(k,*g.terrain);return;}
         if(k=='V' && objectStudio.active()){room.begin(roomPath);return;}
         if(studio.active() && k==VK_NEXT && client.frame && client.frame->authoring) {
             studio.play();objectStudio.open(client,g.player);return;

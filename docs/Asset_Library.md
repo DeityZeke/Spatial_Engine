@@ -2,7 +2,7 @@
 
 ## Crown controls
 
-Save your current drafts before opening a sample. In **Studio.cmd → Page Down → V → S**, press **G** while editing plants to switch between G1f and G1g. Press **C** once for the stand, **U** to isolate the selected plant and **C** again to frame it. **Tab** advances through the oak, pine, birch and smaller plants. Use **R** for a 15° turn. **T** twice takes you to the outer foliage.
+Save your current drafts before opening a sample. In **Studio.cmd → Page Down → V → S**, press **G** while editing plants to switch between G1f and G1g. The sample starts facing the stand. Press **Home** to frame the selected plant and **U** to isolate it. **Tab** advances through the oak, pine, birch and smaller plants. Use **R** for a 15° turn. **T** twice takes you to the outer foliage.
 
 In G1g tree or branch view, **W** switches between prepared twig surfaces and direct native cells on the same scaffold. Choose direct for detailed inspection of veins, needles and painted edges. Use **L** for the reference branch and **J** to expose the wood. **Y** always opens the individual part and **E** there compares the sampled sheet. **F** returns to trees. The regional landscape keeps its original trees.
 
@@ -19,6 +19,23 @@ Use **E** in the G1g tree or branch view to cycle these settings and **[ ]** to 
 | Bend | 100% | 0–150% | Curve fine wood and change the lean of the main shoot |
 
 See [the matched captures](../benchmarks/results/g1g/README.md) and [representation limits](Modular_Shared_Botanical_Geometry.md#g1g-prepared-shoots).
+
+## Garden camera
+
+**Space** switches between flying and editing plants. You can also start flying by dragging with the left mouse button or scrolling. The camera starts from the current view. Press **Space** again to edit from that position. Camera moves stay local to Studio and are excluded from saved recipes.
+
+| While flying | Action |
+| --- | --- |
+| W / S, A / D | Fly forward or back, strafe left or right |
+| Q / E | Descend or rise |
+| Left drag or arrows | Look around |
+| Mouse wheel | Move along the viewing direction |
+| Shift / Ctrl | Fly faster or slower |
+| Home / Tab | Frame the selected plant or move to the next one |
+| U / H | Isolate the selection or hide the overlay |
+| C | Leave flight and cycle the preset views |
+
+When editing, **W**, **E** and **Q** resume their normal editing functions. **A / D** returns to the preset orbit. **F1** toggles the full tool panel in tree views. **Home** also works from edit mode. In the furniture editor Home still starts a new placement. The free camera can pass through branches and surfaces. Use Home to recover your bearings.
 
 ## Attached grove
 
