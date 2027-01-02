@@ -1,5 +1,7 @@
 # Capability progress
 
+2 January 2027 · **0.1.14:0** · [G1i](../benchmarks/results/g1i/README.md) separates registered definitions from retained geometry and prepared images. The [household collection](Asset_Library.md#household-studio) adds eight objects, five Maker brushes, fabric variation and cloth receipts. The private catalogue test uses 10,000 entries. Campaign 01 remains open.
+
 2 January 2027 · **0.1.13:0** · [G1h](../benchmarks/results/g1h/README.md) adds six Maker stone brushes, ten specimens, twelve geological materials, a pail and a pickaxe. [Stone Studio](Asset_Library.md#stone-studio) demonstrates reusable arrangements and sizes in Riverlands. Campaign 01 stays open for owner review.
 
 2 January 2027 · **0.1.12:1** · [Garden camera](Asset_Library.md#garden-camera) opens the attached sample facing the trees. Free flight, framing, a compact overlay and editing from the current view are available in Studio. [Camera replay](../tests/GardenCamera.ps1) checks pose and draft preservation.

@@ -1,0 +1,35 @@
+Verified 146 files, updated 19
+A_Simple_Little_World.exe
+mill_author.exe
+place_object.exe
+shared-bins.spv
+shared-canopy.spv
+shared.spv
+Spatial_Server.exe
+voxel_object.exe
+objects\materials.txt
+objects\linen.mvx
+objects\cushion.mvx
+objects\sack.mvx
+objects\hamper.mvx
+objects\cot.mvx
+objects\chest.mvx
+objects\hutch.mvx
+objects\chisel.mvx
+objects\home.plan
+objects\linen.plan
+MVX1  843241 occupied cells, 497 chunks at 128 cells/m
+MVX1  3824 occupied cells, 12 chunks at 128 cells/m
+MVX1  1648 occupied cells, 12 chunks at 128 cells/m
+MVX1  3056 occupied cells, 8 chunks at 128 cells/m
+MVX1  62080 occupied cells, 64 chunks at 128 cells/m
+MVX1  356 occupied cells, 2 chunks at 256 cells/m
+MVX1  53918 occupied cells, 32 chunks at 128 cells/m
+MVX1  18144 occupied cells, 48 chunks at 256 cells/m
+MVX1  28736 occupied cells, 16 chunks at 128 cells/m
+MVX1  43610 occupied cells, 40 chunks at 128 cells/m
+MVX1  18726 occupied cells, 42 chunks at 128 cells/m
+MVX1  549822 occupied cells, 352 chunks at 128 cells/m
+MVX1  76778 occupied cells, 74 chunks at 128 cells/m
+MVX1  202108 occupied cells, 228 chunks at 128 cells/m
+MVX1  10716 occupied cells, 24 chunks at 128 cells/m

@@ -1,5 +1,21 @@
 # Make Voxel Object
 
+## Fabric and wicker
+
+Open **MakeVoxelObject.cmd** and select the brush near the bottom of the list. Pick a base paint, enter the trim palette number and set spacing in cells. X runs across the folds, Z along them. Preview the form, use **Apply XYZ**, then switch to **Box** for local paint or erase. The saved MVX contains the finished cells, face treatments and appearance. Keep the [desktop recipes](../tests/HouseMaker.ps1) for rebuilding a variant.
+
+| Brush | Suggested size X × Y × Z | Controls and construction |
+| --- | --- | --- |
+| Pleated cloth | 90 × 10 × 112 at 256 cells/m | Pick 19 and trim 20, spacing 18. Enable smooth fold crests. A single vertical cell measures 3.90625 mm. |
+| Draped cover | 116 × 24 × 150 at 128 cells/m | Pick 20 and trim 19, spacing 16. The two outside edges hang down to the base. Allow room beyond the mattress. |
+| Cushion | 62 × 16 × 42 | Pick 22, trim 19. Rounded corners, pinched sides, piping and dimples use the box proportions. |
+| Woven basket | 58 × 32 × 46 | Pick 17 and trim 18, spacing 5. Inspect the openings and flared rim from above. Add an arch for a handle. |
+| Tied sack | 42 × 57 × 38 | Pick 17 and trim 18, spacing 12. Inspect the gathered opening, tie and vertical seam. |
+
+For a woven look choose **Shared 3D → Fabric**, repeat 128 mm, strength 76. Apply per-paint overrides on mixed pieces. The cloth shape works with any paint. [Studio comparison](Asset_Library.md#household-studio)
+
+Use 6–48 cells between folds and 4–48 for basket and sack spacing. Start with a box of at least 12 × 4 × 8. Baskets need 24 × 12 × 24 and sacks need 18 × 20 × 18. The dimensions cap at 256 per side and each stroke at 131,072 occupied cells. The three volume brushes also limit the enclosing box to 450,000 cells. Keep the form clear of existing geometry. Sheet height bounds the relief, which depends on spacing. Very short runs can stay flat. The crease brush uses complementary 1:2 planes. Smoothing changes only selected face normals. Thickness along the surface normal varies with slope. No cloth solver runs.
+
 ## Make a stone
 
 Save your draft first. **New stone** starts a new mineral palette at the current resolution. Pick a material in the first row. **Stone by mineral** chooses a starting form, or choose **Fractured**, **Weathered**, **Layered**, **River pebble**, **Mossy** or **Column**. The lower palette row supplies accents and two moss paints.

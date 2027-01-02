@@ -1,5 +1,26 @@
 # Workshop library and garden
 
+## Household Studio
+
+Open **Studio.cmd → Page Down → V → F6** to inspect the [eight-piece household sample](../game/content/objects/home.plan) on the Riverlands workshop pad. Press **F6** again to return to the previous editor. The sample initially leaves the room draft alone.
+
+| Key | Action |
+| --- | --- |
+| U, then Tab | Isolate a piece on a clear part of the pad, then browse the others. Isolation preserves size and turn. |
+| Home, C | Frame the selection or restore all eight pieces. |
+| A/D, Space | Orbit or switch to free flight. Use WASD, Q/E, drag and wheel. |
+| F2, H | Cycle appearances or hide controls. Compare the linen with uniform colour and original detail. |
+| Enter | Replace the current room draft with the sample for editing. Save any other work first. |
+| F7/F8 in room editing | Write or reopen `Studio/porch.room`. Use Tab, arrows and R to select, move and turn pieces. |
+
+The [collection](../benchmarks/results/g1i/README.md) contains the bed with folded bedding, open hutch with stacked linens, open storage chest, woven hamper, thin linen, tufted cushion, tied sack and bevelled chisel. Every entry is a separate MVX file. Bedding is part of the bed, and fittings are part of the furniture. The lid, hinges, tool and fabric are static. The [physical linen plan](../game/content/objects/linen.plan) exercises four native definitions in a fresh workshop. Local previews grant no material. [Maker recipes](Make_Voxel_Object.md#fabric-and-wicker) · [Catalogue and stock](../game/gameplay/Authored_scene.md#catalogue-and-working-geometry)
+
+### Deferred geological refinement
+
+The owner considers the G1h library sufficient for this stage. Preserve the pail as a reference for tapered hollow sections, staves, reinforcing bands, grip and grain orientation. Revisit the pickaxe tips when making functional tools. Keep the actual mineral bindings and the current generator available.
+
+For later cliffs and outcrops, establish broad proportions and coherent primary fracture planes first. Add secondary chips and weathering where the silhouette warrants them. Use shared mineral fields for fine grain, veins and much of the small variation. Review cell noise on granite, regular sandstone ledges, triangular fragments between beds, repeated basalt proportions, abrupt moss on spherical rocks and the fracture planes and sheen of obsidian. Preserve the thin slate as a comparison.
+
 ## Stone Studio
 
 Open **Studio.cmd → Page Down → V → F5**. F5 returns to the previous editor. Use **H** to hide the overlay or **F2** to compare detail. [Gallery and measured limits](../benchmarks/results/g1h/README.md) · [Make a stone](Make_Voxel_Object.md#make-a-stone)
@@ -79,7 +100,7 @@ P changes the shared woody blade selection across the draft. The small flower an
 | / | [Serving dish](../game/content/objects/dish.mvx) | 281.3 × 85.9 × 281.3 mm | Ivory ceramic with blue foot and rim bands |
 | ] | [Tack hammer](../game/content/objects/tack.mvx) | 179.7 × 320.3 × 62.5 mm | Iron, brass, timber |
 
-The G1g catalogue contained 51 definitions. G1h brings it to 63. Use / in furniture mode for the dish. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
+The G1g catalogue contained 51 definitions. G1h raised it to 63 and G1i to 71. Use / in furniture mode for the dish. The new sample exchanges three props in the old layout. The stove, jars, bench and candle remain available. No new live stock or tool action. [Visual review and measurements](../benchmarks/results/g1f/README.md)
 
 ## G1e sample
 

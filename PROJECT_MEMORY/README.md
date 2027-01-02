@@ -1,5 +1,15 @@
 # Spatial Engine handoff
 
+## 2027-01-02 · G1i
+
+**0.1.14:0** · `c3/consolidation` from `62e4059`, local implementation `437d228`. [Illustrated results and limitations](../benchmarks/results/g1i/README.md) · [Controls](../docs/Asset_Library.md#household-studio) · [Stock and catalogue](../game/gameplay/Authored_scene.md#catalogue-and-working-geometry).
+
+- **Studio.cmd → Page Down → V → F6**. U isolates on a clear pad, Tab advances, C groups, Home frames, Space flies, F6 returns. Enter replaces the room draft with home.plan. Save important room work first. F7/F8 in the room editor use Studio/porch.room. F5 retains the stones and S then G retains the experimental trees.
+- **MakeVoxelObject.cmd**. [Brush recipes](../tests/HouseMaker.ps1) produced the bed, hutch, chest, basket, loose linen, cushion, tied sack and chisel. All eight matched a second desktop replay byte for byte. The final folds use complementary 1:2 cuts, flat edges and optional shading on the crests. Check face connectivity and the covered pad when adjusting placements. The basket and chest have real openings. Cloth and fittings are static.
+- The former 64-entry restriction is retired. 71 stock definitions, 10,000 tested using repeated handles under distinct names. Registration streams every source for validation, then uses measured entries and weak references. Physical owners and prepared displays pin immutable geometry. The 4,096 chunk budget applies to the distinct selected set. Preserve ordered filenames, bytes, densities and bindings. MAT3 writes cloth volumes, MAT1 and MAT2 stay readable. The linen.plan workshop is a separate fresh trial. No physical claims in F6.
+- Scope and costs. Revisit synchronous admission and preparation before a production library. Working GPU images are prepared on demand. The fixed reservation still grew. [Frames](../benchmarks/results/g1i/summary.csv) cover paused Studio only. Release 261, focused Debug 23, headless 119 and desktop regressions passed. Full snapshot verified. Active build-unified refreshed and all 146 files verified. External build remains build-g1g.
+- Owner guidance. Keep the pail as a reference. Return to broad fracture planes, smaller chips and fine mineral detail with geological terrain. Preserve the earlier stone, foliage and camera controls. G1j construction components and library organization are next for consideration. Campaign 01 awaits owner review before Campaign 02. No C3 promotion or remote publication.
+
 ## 2027-01-02 · G1h
 
 **0.1.13:0** · `c3/consolidation` from `dba1722`, implementation `801c637`, local only. [Images, evidence and limits](../benchmarks/results/g1h/README.md) · [Studio controls](../docs/Asset_Library.md#stone-studio) · [Maker recipe](../docs/Make_Voxel_Object.md#make-a-stone)

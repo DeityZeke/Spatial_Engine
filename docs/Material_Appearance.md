@@ -1,5 +1,11 @@
 # Shared material appearance
 
+## G1i fabric
+
+Choose **Fabric** explicitly for the [new static textile brushes](Make_Voxel_Object.md#fabric-and-wicker). Family 6 combines crossing periodic thread patterns and fine grain. It adds one 49,152-byte pair of grayscale fields, bringing the shared bank to 294,912 bytes. The first five families keep their IDs and offsets within the bank. Use matching shaders and client. The new family can appear on any paint. Cloth stock uses the [physical catalogue](../game/gameplay/Authored_scene.md#catalogue-and-working-geometry) independently.
+
+Compare [authored](../benchmarks/results/g1i/linen.png), [uniform](../benchmarks/results/g1i/linen-uniform.png) and [original](../benchmarks/results/g1i/linen-legacy.png) from the same camera. The ridges and contrasting borders remain present with detail disabled.
+
 ## G1h stone palette
 
 [New stone](Make_Voxel_Object.md#make-a-stone) sets the shared mineral field with per-paint settings. Sedimentary paints use directional variation, granite uses stronger fine variation, marble and quartz have vein accents and obsidian has low contrast. Moss and its tips use foliage variation and bind to plant stock. Basalt defaults to columns and slate to layered plates. Painted bands and the fracture profile survive switching off detail. Physical identity follows [explicit slots](../game/gameplay/Authored_scene.md#geological-materials).
@@ -41,9 +47,9 @@ The chair and hammer handle use vertical walnut grain and separate metal setting
 
 ## Version 1
 
-[CPU implementation](../game/content/appearance.hpp) and [Vulkan sampler](../client/renderer/shaders/appearance.glsl) use the same five families in order. By paint assigns wood to slots 17 and 18, mineral to 6, ceramic to 19 and 20, foliage to 21 and above, and metal elsewhere. These are artistic defaults for the standard palette. Repaint or choose an explicit family for unusual palettes. A field override affects the entire object, even pot and bloom in one assembly.
+[CPU implementation](../game/content/appearance.hpp) and [Vulkan sampler](../client/renderer/shaders/appearance.glsl) use the same six families in order. By paint assigns wood to slots 17 and 18, mineral to 6, ceramic to 19 and 20, foliage to 21 and above, and metal elsewhere. These are artistic defaults for the standard palette. Repaint or choose an explicit family for unusual palettes. A field override affects the entire object, even pot and bloom in one assembly.
 
-MVX1 may carry a nonzero unsigned `field1` header value. Low four bits select the mode, bits 4–7 select automatic (0) or a family (1–5), bits 8–15 hold strength 0–80, bits 16–17 encode the repeat exponent 0–2 and bits 18–19 select X, Y or Z (0–2). Higher bits must be clear. Invalid fields fail admission. Without a field the previous variation flag selects the original cell shader or uniform colour. Turning variation off bypasses the field. Older readers may reject the extension. A changed registered file still requires matching content on every peer. Field selection changes no inspection words, shape, cuts or collision bounds.
+MVX1 may carry a nonzero unsigned `field1` header value. Low four bits select the mode, bits 4–7 select automatic (0) or a family (1–6), bits 8–15 hold strength 0–80, bits 16–17 encode the repeat exponent 0–2 and bits 18–19 select X, Y or Z (0–2). Higher bits must be clear. Invalid fields fail admission. Without a field the previous variation flag selects the original cell shader or uniform colour. Turning variation off bypasses the field. Older readers may reject the extension. A changed registered file still requires matching content on every peer. Field selection changes no inspection words, shape, cuts or collision bounds.
 
 Each family occupies 12,288 words with four linear 8-bit samples per word, low byte first. A periodic harmonic pattern with hashed grit is centred around code 128 at initialization. One 128 × 128 plane precedes one 32 × 32 × 32 volume. A process shares the CPU bank. The shared scene reserves one copy in the existing Vulkan word buffer before the object table. Instance records refer to a setting, never a private image. Asset files carry no map bytes. This experiment assumes the same generator on both ends. Cross-library transcendental rounding has no bitwise guarantee.
 

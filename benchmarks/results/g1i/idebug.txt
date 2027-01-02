@@ -1,0 +1,51 @@
+Test project <build>/debug
+      Start  44: mill_session
+      Start  45: material_session
+      Start  16: shared_session
+      Start  17: shared_history
+ 1/23 Test  #17: shared_history ...................   Passed   39.62 sec
+      Start  31: orchard
+ 2/23 Test  #16: shared_session ...................   Passed   40.67 sec
+      Start  32: shaping
+ 3/23 Test  #45: material_session .................   Passed   44.27 sec
+      Start  27: botanical
+ 4/23 Test  #44: mill_session .....................   Passed   53.51 sec
+      Start  29: branch
+ 5/23 Test  #32: shaping ..........................   Passed   13.84 sec
+      Start  19: river_mill
+ 6/23 Test  #27: botanical ........................   Passed   12.60 sec
+      Start  24: stones
+ 7/23 Test  #19: river_mill .......................   Passed    6.42 sec
+      Start  33: modular_profiles
+ 8/23 Test  #31: orchard ..........................   Passed   22.52 sec
+      Start  36: material_scene
+ 9/23 Test  #24: stones ...........................   Passed    5.60 sec
+      Start  25: organic
+10/23 Test  #33: modular_profiles .................   Passed    3.71 sec
+      Start  30: limb_sections
+11/23 Test  #29: branch ...........................   Passed   11.60 sec
+      Start  21: voxel_preview
+12/23 Test  #25: organic ..........................   Passed    2.99 sec
+      Start  26: joinery
+13/23 Test  #26: joinery ..........................   Passed    1.50 sec
+      Start  20: voxel_mesh
+14/23 Test  #21: voxel_preview ....................   Passed    2.34 sec
+      Start  28: vessels
+15/23 Test  #30: limb_sections ....................   Passed    2.63 sec
+      Start  34: voxel_components
+16/23 Test  #34: voxel_components .................   Passed    0.83 sec
+      Start  22: modular_assemblies
+17/23 Test  #28: vessels ..........................   Passed    1.09 sec
+      Start  35: authored_scene
+18/23 Test  #20: voxel_mesh .......................   Passed    1.52 sec
+      Start 129: waterwheel
+19/23 Test #129: waterwheel .......................   Passed    0.42 sec
+      Start  23: household
+20/23 Test  #22: modular_assemblies ...............   Passed    0.76 sec
+21/23 Test  #35: authored_scene ...................   Passed    0.76 sec
+22/23 Test  #36: material_scene ...................   Passed   12.61 sec
+23/23 Test  #23: household ........................   Passed   13.43 sec
+
+100% tests passed out of 23
+
+Total Test time (real) =  82.45 sec

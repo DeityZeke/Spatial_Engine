@@ -1,0 +1,9 @@
+16 fold profiles, draped edges, 4 rejected edits checked
+cot cells 549822 chunks 352 finishes 4200 groups 1 bytes 579278 occupied cell volumes 537778
+hutch cells 202108 chunks 228 finishes 0 groups 1 bytes 376597 occupied cell volumes 201706
+chest cells 76778 chunks 74 finishes 0 groups 1 bytes 154156 occupied cell volumes 76758
+hamper cells 18726 chunks 42 finishes 0 groups 1 bytes 56614 occupied cell volumes 18518
+linen cells 18144 chunks 48 finishes 2240 groups 1 bytes 147466 occupied cell volumes 10080
+cushion cells 28736 chunks 16 finishes 0 groups 1 bytes 20248 occupied cell volumes 28228
+sack cells 43610 chunks 40 finishes 0 groups 1 bytes 41560 occupied cell volumes 43610
+chisel cells 10716 chunks 24 finishes 0 groups 1 bytes 39477 occupied cell volumes 9966

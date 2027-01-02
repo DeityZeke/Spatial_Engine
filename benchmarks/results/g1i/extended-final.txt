@@ -1,0 +1,4 @@
+registered 10000 source chunks 42621 resident 0 validation ms 7932.16
+grip-9999.mvx index 9999 two owners one pinned model, second definition resident 2
+after release resident 0
+Missing binding rejected at grip-9999.mvx.

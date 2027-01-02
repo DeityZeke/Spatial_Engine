@@ -1,0 +1,20 @@
+Vulkan: NVIDIA GeForce RTX 4070 Ti SUPER
+Vulkan modes fifo mailbox immediate, requested fifo, using fifo, 3 images, 64 timestamp bits
+Authored scene 70145880 GPU bytes
+Workshop catalogue 71 resident 3 prepared 3 bytes 1554044 poses 4
+Workshop catalogue 71 resident 12 prepared 10 bytes 5803704 poses 11
+Workshop catalogue 71 resident 11 prepared 8 bytes 13717184 poses 8
+Workshop catalogue 71 resident 4 prepared 1 bytes 5796612 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 3763204 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 1239364 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 714756 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 812996 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 288580 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 681988 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 419684 poses 1
+Workshop catalogue 71 resident 4 prepared 1 bytes 5796612 poses 1
+Workshop catalogue 71 resident 12 prepared 10 bytes 5803704 poses 11
+Workshop catalogue 71 resident 11 prepared 8 bytes 13717184 poses 8
+Workshop catalogue 71 resident 3 prepared 0 bytes 0 poses 0
+Workshop catalogue 71 resident 11 prepared 8 bytes 13717184 poses 8
+Workshop catalogue 71 resident 3 prepared 3 bytes 1554044 poses 4

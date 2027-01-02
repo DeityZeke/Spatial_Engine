@@ -1,5 +1,13 @@
 # C3 implementation and qualification
 
+## G1i
+
+2 January 2027 · **0.1.14:0** · [Illustrated review and measurements](../benchmarks/results/g1i/README.md) · [Household Studio](Asset_Library.md#household-studio)
+
+Local implementation `437d228` adds eight native pieces and physical cloth stock. The 71-entry [catalogue](../game/gameplay/Authored_scene.md#catalogue-and-working-geometry) keeps measured metadata and admits immutable geometry on demand after initial validation. In a private library of 10,000 entries two placements of the final definition used one resident model. Preparing the eight-piece sample used 13,717,184 image bytes. The Vulkan allocation includes reserved capacity. Room editing and physical ownership retain separate limits. Live and historical materials retain the previous ordered prefix checks.
+
+Release 261/261, headless 119/119 and focused Debug 23/23. Static fabric, folded bedding and the woven basket remain authored geometry. Campaign 01 is pending review, with no C3 promotions.
+
 ## G1h
 
 2 January 2027 · **0.1.13:0** · [Illustrated review and measurements](../benchmarks/results/g1h/README.md) · [Stone Studio](Asset_Library.md#stone-studio)

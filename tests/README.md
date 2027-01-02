@@ -1,5 +1,21 @@
 # Acceptance tests
 
+## G1i household
+
+Use a separate Release build with Maker and the graphical client. Run desktop replays serially. The [private catalogue test](WorkshopLibrary.ps1) uses a disposable package under the build and copies the handle to distinct filenames. It checks registration, idle residency, high-index placement, serialization, sharing, release and rejection of a missing binding. Override `-Count` for smaller trials above the installed count.
+
+```powershell
+$items='linen,cushion,sack,hamper,cot,chest,hutch,chisel'
+.\tests\MakerDesktop.ps1 -Build $b -Design $items -Destination "$b/house-drafts" -CheckExamples
+& "$b/voxel_preview_tests.exe" --house "$b/house-drafts"
+ctest --test-dir $b -R '^(household|material_scene|shared_history|organic|stones)$' --output-on-failure
+.\tests\WorkshopLibrary.ps1 -Build $b -Count 10000
+.\tests\RiverMills.ps1 -Build $b -Mode Studio -Objects -House
+.\tests\RiverMills.ps1 -Build $b -Mode Studio -Objects -House -Profile
+```
+
+[Household checks](house.inl) compare occupied volume with a single vertical layer over a known footprint and probe both sides of shared faces. [Material checks](material_scene.cpp) exercise fabric claims and check the eight placements against structural parts. [Studio](HouseStudio.ps1) covers isolation, free flight, return, editable import and ROOM1 reconstruction. [Report](../benchmarks/results/g1i/README.md)
+
 ## G1h stones
 
 Use a separate Release build with the client and voxel_object. Run graphical replays one at a time. The Maker replay writes a new set of drafts. Preserve reviewed originals.
